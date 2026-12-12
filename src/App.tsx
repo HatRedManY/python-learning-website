@@ -21,6 +21,11 @@ function App() {
 
     const currentTask = tasks[taskIndex];
 
+    const currentTaskRef = useRef(currentTask);
+    useEffect(() => {
+        currentTaskRef.current = currentTask;
+    }, [currentTask]);
+
     useEffect(() => {
         const worker = new Worker(new URL('./python.worker.ts', import.meta.url), { type: 'module' });
 
@@ -40,15 +45,14 @@ function App() {
 
             if (message.type === 'result') {
                 setIsRunning(false);
+                setOutput(message.stdout || '(нет вывода)');
 
-                let displayText = '';
-                if (message.stdout) displayText += message.stdout;
-                if (message.stderr) displayText += message.stderr;
-                if (!message.stderr && message.error) displayText += message.error;
-                setOutput(displayText || '(нет вывода)');
-
-                const passed = message.success
-                    && checkOutput(message.stdout, currentTask.expectedStdout, currentTask.comparison);
+                const task = currentTaskRef.current;
+                const passed = checkOutput(
+                    message.stdout,
+                    task.expectedStdout,
+                    task.comparison,
+                );
                 setStatus(passed ? 'pass' : 'fail');
             }
         };
