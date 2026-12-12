@@ -6,19 +6,35 @@ export const tasks: Task[] = [
         title: 'Hello, world!',
         description: 'Напишите программу, которая выводит строку Hello, world!',
         starterCode: 'print("Hello, world!")',
-        expectedStdout: 'Hello, world!\n',
-        comparison: 'exact',
+        checks: [
+            { type: 'output', expectedStdout: 'Hello, world!\n', comparison: 'exact' },
+        ],
     },
     {
-        id: 'sum-two-numbers',
-        title: 'Сумма двух чисел',
-        description: 'Выведите сумму чисел 2 и 3.',
-        starterCode: 'a = 2\nb = 3\nprint(a + b)',
-        expectedStdout: '5\n',
-        comparison: 'trim',
+        id: 'sum-loop',
+        title: 'Сумма от 1 до 5 через цикл',
+        description: 'Используя цикл for, вычислите сумму чисел от 1 до 5 и выведите её.',
+        starterCode: 'total = 0\n# ваш цикл\nprint(total)',
+        checks: [
+            { type: 'ast', requireNodes: ['For'] },
+            { type: 'output', expectedStdout: '15\n', comparison: 'trim' },
+        ],
+    },
+    {
+        id: 'define-add',
+        title: 'Функция add',
+        description: 'Определите функцию add(a, b), которая возвращает сумму двух чисел.',
+        starterCode: 'def add(a, b):\n    # ваш код\n    pass',
+        checks: [
+            {
+                type: 'function',
+                functionName: 'add',
+                cases: [
+                    { args: [1, 2], expected: 3 },
+                    { args: [0, 0], expected: 0 },
+                    { args: [-5, 5], expected: 0 },
+                ],
+            },
+        ],
     },
 ];
-
-export function getTaskById(id: string): Task | undefined {
-    return tasks.find((t) => t.id === id);
-}
