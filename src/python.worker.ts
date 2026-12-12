@@ -45,18 +45,39 @@ function toB64(s: string): string {
     return btoa(binary);
 }
 
-function buildAstScript(code: string): string {
-    const b64 = toB64(code);
+function buildValidatorScript(code: string, checks: Check[]): string {
+    const payloadB64 = toB64(JSON.stringify({ code, checks }));
     return `
 import ast, base64, json
-_code = base64.b64decode("${b64}").decode("utf-8")
-_result = None
-try:
-    _tree = ast.parse(_code)
-    _nodes = sorted({type(_n).__name__ for _n in ast.walk(_tree)})
-    _result = json.dumps({"nodes": _nodes})
-except SyntaxError as _e:
-    _result = json.dumps({"nodes": [], "error": str(_e)})
+_p = json.loads(base64.b64decode("${payloadB64}").decode("utf-8"))
+_code = _p["code"]
+_checks = _p["checks"]
+_ast = {}
+_func = {}
+
+for _i, _c in enumerate(_checks):
+    if _c["type"] == "ast":
+        try:
+            _tree = ast.parse(_code)
+            _nodes = sorted({type(_n).__name__ for _n in ast.walk(_tree)})
+            _ast[_i] = {"nodes": _nodes}
+        except SyntaxError as _e:
+            _ast[_i] = {"nodes": [], "error": str(_e)}
+    elif _c["type"] == "function":
+        _cases = []
+        for _case in _c["cases"]:
+            try:
+                _f = globals().get(_c["functionName"])
+                if not callable(_f):
+                    _cases.append({"ok": False, "error": "функция " + _c["functionName"] + " не определена"})
+                else:
+                    _r = _f(*_case["args"])
+                    _cases.append({"ok": True, "value": _r})
+            except Exception as _e:
+                _cases.append({"ok": False, "error": str(_e)})
+        _func[_i] = {"cases": _cases}
+
+_result = json.dumps({"ast": _ast, "function": _func}, default=str)
 _result
 `;
 }
@@ -99,15 +120,14 @@ self.onmessage = async (event: MessageEvent<IncomingMessage>) => {
         return;
     }
 
-    const pyResults: { ast: Record<number, AstResult>; function: Record<number, FunctionResult> } = { ast: {}, function: {} };
-    const astIndices = checks.flatMap((c, i) => (c.type === 'ast' ? [i] : []));
-    if (astIndices.length > 0) {
+    const needsPython = checks.some((c) => c.type === 'ast' || c.type === 'function');
+    let pyResults: { ast: Record<number, AstResult>; function: Record<number, FunctionResult> } = { ast: {}, function: {} };
+    if (needsPython) {
         try {
-            const raw = await pyodide.runPythonAsync(buildAstScript(code));
-            const parsed = JSON.parse(String(raw)) as AstResult;
-            for (const i of astIndices) pyResults.ast[i] = parsed;
+            const raw = await pyodide.runPythonAsync(buildValidatorScript(code, checks));
+            pyResults = JSON.parse(String(raw)) as typeof pyResults;
         } catch {
-            for (const i of astIndices) pyResults.ast[i] = { nodes: [], error: 'не удалось проанализировать' };
+            pyResults = { ast: {}, function: {} };
         }
     }
 
