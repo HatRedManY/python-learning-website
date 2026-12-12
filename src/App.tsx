@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import './App.css';
 import { tasks } from './data/tasks';
 import { checkTask, type CheckResult, type PythonCheckResults } from './lib/checkTask';
+import type { CustomVerdict } from './types';
 
 type WorkerMessage =
     | { type: 'ready' }
@@ -13,6 +14,7 @@ type WorkerMessage =
         stderr: string;
         error?: string;
         pyResults: PythonCheckResults;
+        customVerdict?: CustomVerdict | null;
     };
 
 type Status = 'idle' | 'pass' | 'fail';
@@ -51,7 +53,12 @@ function App() {
                 }
 
                 const task = currentTaskRef.current;
-                const results = checkTask(task.checks, message.stdout, message.pyResults);
+                const results = checkTask(
+                    task.checks ?? [],
+                    message.stdout,
+                    message.pyResults,
+                    message.customVerdict,
+                );
                 const allPassed = results.every((r) => r.passed);
                 setStatus(allPassed ? 'pass' : 'fail');
                 setFailures(results.filter((r) => !r.passed));
@@ -77,7 +84,12 @@ function App() {
         setOutput('Выполнение...');
         setStatus('idle');
         setFailures([]);
-        workerRef.current.postMessage({ type: 'run', code, checks: currentTask.checks });
+        workerRef.current.postMessage({
+            type: 'run',
+            code,
+            checks: currentTask.checks ?? [],
+            validator: currentTask.validator,
+        });
     };
 
     const nextTask = () => setTaskIndex((i) => (i + 1) % tasks.length);
@@ -87,7 +99,6 @@ function App() {
 
     return (
         <div style={{ display: 'flex', height: '100vh' }}>
-            {/* Панель с заданием */}
             <div style={{ width: '30%', borderRight: '1px solid #ccc', padding: '1rem' }}>
                 <h2>Задание {taskIndex + 1} из {tasks.length}</h2>
                 <h3>{currentTask.title}</h3>
@@ -98,7 +109,6 @@ function App() {
                 </div>
             </div>
 
-            {/* Редактор кода и вывод */}
             <div style={{ width: '70%', display: 'flex', flexDirection: 'column' }}>
                 <div style={{ flex: 1, padding: '1rem', borderBottom: '1px solid #ccc' }}>
                     <h3>Редактор кода</h3>
