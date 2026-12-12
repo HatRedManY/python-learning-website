@@ -1,7 +1,7 @@
-import type { AstCheck, Check, FunctionCheck, OutputCheck } from '../types';
+import type { AstCheck, Check, CustomVerdict, FunctionCheck, OutputCheck } from '../types';
 
 export type CheckResult = {
-    type: Check['type'];
+    type: 'output' | 'ast' | 'function' | 'validator';
     passed: boolean;
     message?: string;
 };
@@ -17,28 +17,23 @@ export type PythonCheckResults = {
 function runOutputCheck(stdout: string, c: OutputCheck): CheckResult {
     const a = c.comparison === 'trim' ? stdout.trim() : stdout;
     const e = c.comparison === 'trim' ? c.expectedStdout.trim() : c.expectedStdout;
-    const passed = a === e;
-    return {
-        type: 'output',
-        passed,
-        message: passed ? undefined : 'Вывод не совпадает с ожидаемым',
-    };
+    return a === e
+        ? { type: 'output', passed: true }
+        : { type: 'output', passed: false, message: 'Вывод не совпадает с ожидаемым' };
 }
 
 function runAstCheck(c: AstCheck, r: AstResult | undefined): CheckResult {
     if (!r) return { type: 'ast', passed: false, message: 'Анализ кода не выполнен' };
     if (r.error) return { type: 'ast', passed: false, message: `Синтаксическая ошибка: ${r.error}` };
-    const require = c.requireNodes ?? [];
-    const forbid = c.forbidNodes ?? [];
-    const missing = require.filter((n) => !r.nodes.includes(n));
-    const used = forbid.filter((n) => r.nodes.includes(n));
+    const missing = (c.requireNodes ?? []).filter((n) => !r.nodes.includes(n));
+    const used = (c.forbidNodes ?? []).filter((n) => r.nodes.includes(n));
     if (missing.length) return { type: 'ast', passed: false, message: `Нужно использовать: ${missing.join(', ')}` };
     if (used.length) return { type: 'ast', passed: false, message: `Запрещено использовать: ${used.join(', ')}` };
     return { type: 'ast', passed: true };
 }
 
 function runFunctionCheck(c: FunctionCheck, r: FunctionResult | undefined): CheckResult {
-    if (!r) return { type: 'function', passed: false, message: 'Функция не была проверена' };
+    if (!r) return { type: 'function', passed: false, message: 'Функция не проверена' };
     for (let i = 0; i < c.cases.length; i++) {
         const expected = c.cases[i].expected;
         const actual = r.cases[i];
@@ -59,7 +54,11 @@ export function checkTask(
     checks: Check[],
     stdout: string,
     py: PythonCheckResults,
+    customVerdict?: CustomVerdict | null,
 ): CheckResult[] {
+    if (customVerdict) {
+        return [{ type: 'validator', passed: customVerdict.passed, message: customVerdict.message }];
+    }
     return checks.map((c, i) => {
         if (c.type === 'output') return runOutputCheck(stdout, c);
         if (c.type === 'ast') return runAstCheck(c, py.ast[i]);
