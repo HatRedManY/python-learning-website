@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import './App.css';
 import { tasks } from './data/tasks';
-import { checkOutput } from './lib/checkOutput';
+import { checkTask, type CheckResult, type PythonCheckResults } from './lib/checkTask';
 
 type WorkerMessage =
     | { type: 'ready' }
     | { type: 'error'; message: string }
-    | { type: 'result'; success: boolean; stdout: string; stderr: string; error?: string };
+    | {
+        type: 'result';
+        success: boolean;
+        stdout: string;
+        stderr: string;
+        error?: string;
+        pyResults: PythonCheckResults;
+    };
 
 type Status = 'idle' | 'pass' | 'fail';
 
@@ -16,15 +23,13 @@ function App() {
     const [code, setCode] = useState(tasks[0].starterCode);
     const [output, setOutput] = useState('');
     const [status, setStatus] = useState<Status>('idle');
+    const [failures, setFailures] = useState<CheckResult[]>([]);
     const [isReady, setIsReady] = useState(false);
     const [isRunning, setIsRunning] = useState(false);
 
     const currentTask = tasks[taskIndex];
-
     const currentTaskRef = useRef(currentTask);
-    useEffect(() => {
-        currentTaskRef.current = currentTask;
-    }, [currentTask]);
+    useEffect(() => { currentTaskRef.current = currentTask; }, [currentTask]);
 
     useEffect(() => {
         const worker = new Worker(new URL('./python.worker.ts', import.meta.url), { type: 'module' });
@@ -32,48 +37,38 @@ function App() {
         worker.onmessage = (event: MessageEvent<WorkerMessage>) => {
             const message = event.data;
 
-            if (message.type === 'ready') {
-                setIsReady(true);
-                return;
-            }
-
-            if (message.type === 'error') {
-                setIsRunning(false);
-                setOutput(`Ошибка Pyodide: ${message.message}`);
-                return;
-            }
+            if (message.type === 'ready') { setIsReady(true); return; }
+            if (message.type === 'error') { setIsRunning(false); setOutput(`Ошибка Pyodide: ${message.message}`); return; }
 
             if (message.type === 'result') {
                 setIsRunning(false);
                 setOutput(message.stdout || '(нет вывода)');
 
+                if (!message.success) {
+                    setStatus('fail');
+                    setFailures([{ type: 'output', passed: false, message: message.error }]);
+                    return;
+                }
+
                 const task = currentTaskRef.current;
-                const passed = checkOutput(
-                    message.stdout,
-                    task.expectedStdout,
-                    task.comparison,
-                );
-                setStatus(passed ? 'pass' : 'fail');
+                const results = checkTask(task.checks, message.stdout, message.pyResults);
+                const allPassed = results.every((r) => r.passed);
+                setStatus(allPassed ? 'pass' : 'fail');
+                setFailures(results.filter((r) => !r.passed));
             }
         };
 
-        worker.onerror = (err) => {
-            setIsRunning(false);
-            setOutput(`Ошибка воркера: ${err.message}`);
-        };
-
+        worker.onerror = (err) => { setIsRunning(false); setOutput(`Ошибка воркера: ${err.message}`); };
         workerRef.current = worker;
 
-        return () => {
-            worker.terminate();
-            workerRef.current = null;
-        };
+        return () => { worker.terminate(); workerRef.current = null; };
     }, []);
 
     useEffect(() => {
         setCode(tasks[taskIndex].starterCode);
         setOutput('');
         setStatus('idle');
+        setFailures([]);
     }, [taskIndex]);
 
     const runCode = () => {
@@ -81,16 +76,12 @@ function App() {
         setIsRunning(true);
         setOutput('Выполнение...');
         setStatus('idle');
-        workerRef.current.postMessage({ type: 'run', code });
+        setFailures([]);
+        workerRef.current.postMessage({ type: 'run', code, checks: currentTask.checks });
     };
 
-    const nextTask = () => {
-        setTaskIndex((i) => (i + 1) % tasks.length);
-    };
-
-    const prevTask = () => {
-        setTaskIndex((i) => (i - 1 + tasks.length) % tasks.length);
-    };
+    const nextTask = () => setTaskIndex((i) => (i + 1) % tasks.length);
+    const prevTask = () => setTaskIndex((i) => (i - 1 + tasks.length) % tasks.length);
 
     const buttonLabel = !isReady ? 'Загрузка Python...' : isRunning ? 'Выполнение...' : 'Запустить';
 
@@ -110,7 +101,6 @@ function App() {
             {/* Редактор кода и вывод */}
             <div style={{ width: '70%', display: 'flex', flexDirection: 'column' }}>
                 <div style={{ flex: 1, padding: '1rem', borderBottom: '1px solid #ccc' }}>
-                    {/* Здесь будет редактор кода */}
                     <h3>Редактор кода</h3>
                     <button onClick={runCode} disabled={!isReady || isRunning}>{buttonLabel}</button>
                     <textarea
@@ -122,11 +112,17 @@ function App() {
                     />
                 </div>
                 <div style={{ flex: 1, padding: '1rem' }}>
-                    {/* Здесь будет вывод */}
                     <h3>Вывод</h3>
                     <pre>{output || 'Здесь появится результат...'}</pre>
                     {status === 'pass' && <p style={{ color: 'green', fontWeight: 'bold' }}>✅ Верно</p>}
-                    {status === 'fail' && <p style={{ color: 'crimson', fontWeight: 'bold' }}>❌ Неверно. Попробуйте ещё раз.</p>}
+                    {status === 'fail' && (
+                        <div style={{ color: 'crimson' }}>
+                            <p style={{ fontWeight: 'bold' }}>❌ Неверно</p>
+                            <ul>
+                                {failures.map((f, i) => <li key={i}>{f.message}</li>)}
+                            </ul>
+                        </div>
+                    )}
                 </div>
             </div>
         </div>
