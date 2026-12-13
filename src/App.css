@@ -182,3 +182,27 @@
     border-right-color: var(--border);
   }
 }
+
+.lesson-content h1 {
+    font-size: 1.6rem;
+    margin-top: 1.5rem;
+}
+
+.lesson-content p {
+    margin: 0.8rem 0;
+    line-height: 1.6;
+}
+
+.lesson-content pre {
+    background: #f6f8fa;
+    padding: 1rem;
+    border-radius: 6px;
+    overflow-x: auto;
+}
+
+.lesson-content code {
+    font-family: monospace;
+    background: #f4f4f4;
+    padding: 0.1rem 0.3rem;
+    border-radius: 3px;
+}
