@@ -18,7 +18,10 @@ describe('sum-loop validator', () => {
     });
 
     it('rejects for-loop with hardcoded constant 15', async () => {
-        const r = await runValidator(sumLoopValidator, 'for _ in []:\n    total = 15\nprint(total)');
+        const r = await runValidator(
+            sumLoopValidator,
+            'total = 15\nfor i in range(1):\n    total += 0\nprint(total)',
+        );
         expect(r.passed).toBe(false);
     });
 
