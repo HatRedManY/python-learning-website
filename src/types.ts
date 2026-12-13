@@ -31,11 +31,16 @@ export type Task = {
     validator?: string;
 };
 
+export type LessonBlock =
+    | { type: 'markdown'; content: string }
+    | { type: 'code'; starterCode: string; output: 'stdout' | 'image' | 'plot'; caption?: string }
+    | { type: 'image'; src: string; alt?: string };
+
 export type Lesson = {
     id: string;
     title: string;
     description: string;
     topic: 'basics' | 'conditions' | 'loops' | 'strings' | 'lists' | 'dicts' | 'functions' | 'errors';
-    content: string;
+    blocks: LessonBlock[];
     relatedTaskId?: string;
 };
