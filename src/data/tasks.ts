@@ -15,10 +15,6 @@ export const tasks: Task[] = [
         title: 'Сумма от 1 до 5 через цикл',
         description: 'Используя цикл for, вычислите сумму чисел от 1 до 5 и выведите её.',
         starterCode: 'total = 0\n# ваш цикл\nprint(total)',
-        checks: [
-            { type: 'ast', requireNodes: ['For'] },
-            { type: 'output', expectedStdout: '15\n', comparison: 'trim' },
-        ],
         validator: sumLoopValidator,
     },
     {
@@ -26,17 +22,6 @@ export const tasks: Task[] = [
         title: 'Функция add',
         description: 'Определите функцию add(a, b), которая возвращает сумму двух чисел.',
         starterCode: 'def add(a, b):\n    # ваш код\n    pass',
-        checks: [
-            {
-                type: 'function',
-                functionName: 'add',
-                cases: [
-                    { args: [1, 2], expected: 3 },
-                    { args: [0, 0], expected: 0 },
-                    { args: [-5, 5], expected: 0 },
-                ],
-            },
-        ],
         validator: defineAddValidator,
     },
 ];
