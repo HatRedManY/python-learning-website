@@ -66,3 +66,44 @@ describe('checkTask / output / trim', () => {
         expect(checkTask(checks, 'six\n', noPy)[0].passed).toBe(false);
     });
 });
+
+describe('checkTask / output / edge cases', () => {
+    it('exact: empty actual equals empty expected', () => {
+        const checks = [{ type: 'output' as const, expectedStdout: '', comparison: 'exact' as const }];
+        expect(checkTask(checks, '', noPy)[0].passed).toBe(true);
+    });
+
+    it('trim: empty actual equals empty expected', () => {
+        const checks = [{ type: 'output' as const, expectedStdout: '', comparison: 'trim' as const }];
+        expect(checkTask(checks, '', noPy)[0].passed).toBe(true);
+    });
+
+    it('trim: whitespace-only actual equals empty expected', () => {
+        const checks = [{ type: 'output' as const, expectedStdout: '', comparison: 'trim' as const }];
+        expect(checkTask(checks, '   \n\n', noPy)[0].passed).toBe(true);
+    });
+
+    it('exact: whitespace-only actual does not equal empty expected', () => {
+        const checks = [{ type: 'output' as const, expectedStdout: '', comparison: 'exact' as const }];
+        expect(checkTask(checks, '   \n\n', noPy)[0].passed).toBe(false);
+    });
+
+    it('handles cyrillic content', () => {
+        const checks = [{ type: 'output' as const, expectedStdout: 'Привет\n', comparison: 'exact' as const }];
+        expect(checkTask(checks, 'Привет\n', noPy)[0].passed).toBe(true);
+    });
+
+    it('handles multi-line output', () => {
+        const checks = [{ type: 'output' as const, expectedStdout: 'a\nb\nc\n', comparison: 'exact' as const }];
+        expect(checkTask(checks, 'a\nb\nc\n', noPy)[0].passed).toBe(true);
+        expect(checkTask(checks, 'a\nb\n', noPy)[0].passed).toBe(false);
+    });
+
+    it('returns one result per check', () => {
+        const checks = [
+            { type: 'output' as const, expectedStdout: 'a\n', comparison: 'exact' as const },
+            { type: 'output' as const, expectedStdout: 'b\n', comparison: 'exact' as const },
+        ];
+        expect(checkTask(checks, 'a\n', noPy)).toHaveLength(2);
+    });
+});
