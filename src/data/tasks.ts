@@ -1,5 +1,6 @@
 import type { Task } from '../types';
 import sumLoopValidator from './validators/sum-loop.py?raw';
+import defineAddValidator from './validators/define-add.py?raw';
 
 export const tasks: Task[] = [
     {
@@ -19,5 +20,23 @@ export const tasks: Task[] = [
             { type: 'output', expectedStdout: '15\n', comparison: 'trim' },
         ],
         validator: sumLoopValidator,
+    },
+    {
+        id: 'define-add',
+        title: 'Функция add',
+        description: 'Определите функцию add(a, b), которая возвращает сумму двух чисел.',
+        starterCode: 'def add(a, b):\n    # ваш код\n    pass',
+        checks: [
+            {
+                type: 'function',
+                functionName: 'add',
+                cases: [
+                    { args: [1, 2], expected: 3 },
+                    { args: [0, 0], expected: 0 },
+                    { args: [-5, 5], expected: 0 },
+                ],
+            },
+        ],
+        validator: defineAddValidator,
     },
 ];
