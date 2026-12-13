@@ -5,8 +5,8 @@ import { checkTask, type CheckResult, type PythonCheckResults } from './lib/chec
 import type { CustomVerdict } from './types';
 import { LessonView } from './components/LessonView';
 
-// Импортируем наш новый урок
 import { workshopLesson } from './data/lessons/workshop';
+import { pillowLesson, pyplotLesson } from './data/lessons/media';
 
 type WorkerMessage =
     | { type: 'ready' }
@@ -26,9 +26,12 @@ type Mode = 'tasks' | 'lessons';
 
 function App() {
     const workerRef = useRef<Worker | null>(null);
-    const [mode, setMode] = useState<Mode>('tasks'); // Состояние: задания или уроки
+
+    const [mode, setMode] = useState<Mode>('tasks');
 
     const [taskIndex, setTaskIndex] = useState(0);
+    const [lessonIndex, setLessonIndex] = useState(0);
+
     const [code, setCode] = useState(tasks[0].starterCode);
     const [output, setOutput] = useState('');
     const [status, setStatus] = useState<Status>('idle');
@@ -39,6 +42,8 @@ function App() {
     const currentTask = tasks[taskIndex];
     const currentTaskRef = useRef(currentTask);
     useEffect(() => { currentTaskRef.current = currentTask; }, [currentTask]);
+
+    const allLessons = [workshopLesson, pillowLesson, pyplotLesson];
 
     useEffect(() => {
         const worker = new Worker(new URL('./python.worker.ts', import.meta.url), { type: 'module' });
@@ -141,29 +146,49 @@ function App() {
                 ) : (
                     <>
                         <h2>Список уроков</h2>
-                        <p style={{ fontWeight: 'bold' }}>{workshopLesson.title}</p>
+                        <ul style={{ listStyle: 'none', padding: 0 }}>
+                            {allLessons.map((lesson, i) => (
+                                <li key={lesson.id} style={{ marginBottom: '0.5rem' }}>
+                                    <button
+                                        onClick={() => setLessonIndex(i)}
+                                        style={{
+                                            width: '100%',
+                                            textAlign: 'left',
+                                            fontWeight: i === lessonIndex ? 'bold' : 'normal',
+                                            padding: '0.5rem',
+                                            cursor: 'pointer',
+                                            background: i === lessonIndex ? '#e0e0e0' : 'transparent',
+                                            border: '1px solid #ccc',
+                                            borderRadius: '4px'
+                                        }}
+                                    >
+                                        {lesson.title}
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
                     </>
                 )}
             </div>
 
             {/* ПРАВАЯ ПАНЕЛЬ (Контент) */}
-            <div style={{ width: '70%', display: 'flex', flexDirection: 'column' }}>
+            <div style={{ width: '70%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
 
                 {mode === 'tasks' ? (
                     // РЕЖИМ ЗАДАНИЙ
                     <>
-                        <div style={{ flex: 1, padding: '1rem', borderBottom: '1px solid #ccc' }}>
+                        <div style={{ flex: 1, padding: '1rem', borderBottom: '1px solid #ccc', overflowY: 'auto' }}>
                             <h3>Редактор кода</h3>
                             <button onClick={runCode} disabled={!isReady || isRunning}>{buttonLabel}</button>
                             <textarea
                                 value={code}
                                 onChange={(e) => setCode(e.target.value)}
                                 spellCheck={false}
-                                style={{ width: '100%', height: '200px', fontFamily: 'monospace', marginTop: '0.5rem' }}
+                                style={{ width: '100%', height: '200px', fontFamily: 'monospace', marginTop: '0.5rem', boxSizing: 'border-box' }}
                                 placeholder="Ваш код на Python..."
                             />
                         </div>
-                        <div style={{ flex: 1, padding: '1rem' }}>
+                        <div style={{ flex: 1, padding: '1rem', overflowY: 'auto' }}>
                             <h3>Вывод</h3>
                             <pre>{output || 'Здесь появится результат...'}</pre>
                             {status === 'pass' && <p style={{ color: 'green', fontWeight: 'bold' }}>✅ Верно</p>}
@@ -179,7 +204,7 @@ function App() {
                     </>
                 ) : (
                     // РЕЖИМ УРОКОВ
-                    <LessonView lesson={workshopLesson} />
+                    <LessonView lesson={allLessons[lessonIndex]} />
                 )}
             </div>
         </div>
