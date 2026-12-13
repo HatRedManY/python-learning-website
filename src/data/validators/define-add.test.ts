@@ -10,16 +10,19 @@ describe('define-add validator', () => {
     it('rejects when function is not defined', async () => {
         const r = await runValidator(defineAddValidator, 'pass');
         expect(r.passed).toBe(false);
+        expect(r.message).toMatch(/не определена/);
     });
 
     it('rejects when function returns constant', async () => {
         const r = await runValidator(defineAddValidator, 'def add(a, b):\n    return 3');
         expect(r.passed).toBe(false);
+        expect(r.message).toMatch(/ожидалось/);
     });
 
     it('rejects when function subtracts', async () => {
         const r = await runValidator(defineAddValidator, 'def add(a, b):\n    return a - b');
         expect(r.passed).toBe(false);
+        expect(r.message).toMatch(/ожидалось/);
     });
 
     it('accepts a + b', async () => {
