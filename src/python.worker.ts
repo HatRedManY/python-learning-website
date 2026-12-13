@@ -2,6 +2,7 @@ type PyodideInstance = {
     runPythonAsync: (code: string) => Promise<unknown>;
     setStdout: (opts: { write: (buffer: Uint8Array) => number }) => void;
     setStderr: (opts: { write: (buffer: Uint8Array) => number }) => void;
+    loadPackage: (pkg: string) => Promise<void>;
 };
 
 type Check =
@@ -152,28 +153,49 @@ self.onmessage = async (event: MessageEvent<IncomingMessage>) => {
     }
 
     if (data.type === 'run-interactive') {
-        const { requestId, code } = data;
+        const { requestId, code, kind } = data;
 
-        let stdout = '';
-        let stderr = '';
+        if (kind === 'stdout') {
+            let stdout = '';
+            let stderr = '';
+            pyodide.setStdout({ write: (buffer) => { stdout += decoder.decode(buffer); return buffer.length; } });
+            pyodide.setStderr({ write: (buffer) => { stderr += decoder.decode(buffer); return buffer.length; } });
 
-        pyodide.setStdout({ write: (buffer) => { stdout += decoder.decode(buffer); return buffer.length; } });
-        pyodide.setStderr({ write: (buffer) => { stderr += decoder.decode(buffer); return buffer.length; } });
-
-        try {
-            await pyodide.runPythonAsync(code);
-            self.postMessage({
-                type: 'result',
-                requestId,
-                result: { kind: 'stdout', stdout, stderr, error: null }
-            });
-        } catch (e) {
-            self.postMessage({
-                type: 'result',
-                requestId,
-                result: { kind: 'stdout', stdout: '', stderr: '', error: String(e) }
-            });
+            try {
+                await pyodide.runPythonAsync(code);
+                self.postMessage({ type: 'result', requestId, result: { kind: 'stdout', stdout, stderr, error: null } });
+            } catch (e) {
+                self.postMessage({ type: 'result', requestId, result: { kind: 'stdout', stdout: '', stderr: '', error: String(e) } });
+            }
+            return;
         }
+
+        if (kind === 'image') {
+            await pyodide.loadPackage('pillow');
+            const payloadB64 = toB64(code);
+            const script = `
+import io, base64, json
+from PIL import Image
+_ns = {}
+try:
+    exec(compile(base64.b64decode("${payloadB64}").decode("utf-8"), "<student>", "exec"), _ns)
+    img = _ns.get("image")
+    if not isinstance(img, Image.Image):
+        _r = {"error": "Переменная image должна быть PIL.Image"}
+    else:
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        _r = {"base64": base64.b64encode(buf.getvalue()).decode(), "error": None}
+except BaseException as e:
+    _r = {"error": type(e).__name__ + ": " + str(e)}
+json.dumps(_r)
+`;
+            const raw = await pyodide.runPythonAsync(script);
+            const parsed = JSON.parse(String(raw));
+            self.postMessage({ type: 'result', requestId, result: { kind: 'image', ...parsed } });
+            return;
+        }
+
         return;
     }
 
