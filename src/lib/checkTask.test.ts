@@ -38,3 +38,31 @@ describe('checkTask / output / exact', () => {
         expect(checkTask(checks, 'Hello\n', noPy)[0].type).toBe('output');
     });
 });
+
+describe('checkTask / output / trim', () => {
+    const checks = [{ type: 'output' as const, expectedStdout: '5\n', comparison: 'trim' as const }];
+
+    it('passes on exact match', () => {
+        expect(checkTask(checks, '5\n', noPy)[0].passed).toBe(true);
+    });
+
+    it('passes without trailing newline', () => {
+        expect(checkTask(checks, '5', noPy)[0].passed).toBe(true);
+    });
+
+    it('passes with leading and trailing spaces', () => {
+        expect(checkTask(checks, '  5  ', noPy)[0].passed).toBe(true);
+    });
+
+    it('passes with multiple trailing newlines', () => {
+        expect(checkTask(checks, '5\n\n\n', noPy)[0].passed).toBe(true);
+    });
+
+    it('fails on inner whitespace', () => {
+        expect(checkTask(checks, '5 5\n', noPy)[0].passed).toBe(false);
+    });
+
+    it('fails on different content', () => {
+        expect(checkTask(checks, 'six\n', noPy)[0].passed).toBe(false);
+    });
+});
