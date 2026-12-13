@@ -107,3 +107,33 @@ describe('checkTask / output / edge cases', () => {
         expect(checkTask(checks, 'a\n', noPy)).toHaveLength(2);
     });
 });
+
+describe('checkTask / validator branch', () => {
+    it('uses customVerdict when provided', () => {
+        const result = checkTask([], '', noPy, { passed: true, message: '' });
+        expect(result).toHaveLength(1);
+        expect(result[0].type).toBe('validator');
+        expect(result[0].passed).toBe(true);
+    });
+
+    it('passes customVerdict failure through', () => {
+        const result = checkTask([], '', noPy, { passed: false, message: 'no' });
+        expect(result[0].passed).toBe(false);
+        expect(result[0].message).toBe('no');
+    });
+
+    it('ignores checks when customVerdict is present', () => {
+        const checks = [{ type: 'output' as const, expectedStdout: 'x', comparison: 'exact' as const }];
+        const result = checkTask(checks, 'x', noPy, { passed: false, message: 'custom' });
+        expect(result).toHaveLength(1);
+        expect(result[0].type).toBe('validator');
+        expect(result[0].passed).toBe(false);
+    });
+
+    it('falls back to checks when customVerdict is null', () => {
+        const checks = [{ type: 'output' as const, expectedStdout: 'x', comparison: 'exact' as const }];
+        const result = checkTask(checks, 'x', noPy, null);
+        expect(result[0].type).toBe('output');
+        expect(result[0].passed).toBe(true);
+    });
+});
