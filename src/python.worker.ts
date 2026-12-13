@@ -36,12 +36,9 @@ async function initPyodide() {
 
 const pyodideReadyPromise = initPyodide();
 
-type IncomingMessage = {
-    type: 'run';
-    code: string;
-    checks?: Check[];
-    validator?: string;
-};
+type IncomingMessage =
+    | { type: 'run'; code: string; checks?: Check[]; validator?: string }
+    | { type: 'run-interactive'; requestId: number; code: string; kind: 'stdout' | 'image' | 'plot' };
 
 function toB64(s: string): string {
     const bytes = new TextEncoder().encode(s);
@@ -129,89 +126,127 @@ json.dumps(_result)
 }
 
 self.onmessage = async (event: MessageEvent<IncomingMessage>) => {
-    const { type, code, checks = [], validator } = event.data;
-    if (type !== 'run') return;
+    const data = event.data;
 
     await pyodideReadyPromise;
 
     if (!pyodide) {
-        self.postMessage({
-            type: 'result',
-            success: false,
-            stdout: '',
-            stderr: '',
-            error: 'Pyodide не загружен. Проверьте консоль браузера.',
-            pyResults: { ast: {}, function: {} },
-            customVerdict: null,
-        });
-        return;
-    }
-
-    if (validator) {
-        try {
-            const r = await runWithValidator(code, validator);
-            self.postMessage({
-                type: 'result',
-                success: r.execError === null,
-                stdout: r.stdout,
-                stderr: '',
-                error: r.execError ?? undefined,
-                pyResults: { ast: {}, function: {} },
-                customVerdict: r.verdict,
-            });
-        } catch (err) {
+        if (data.type === 'run') {
             self.postMessage({
                 type: 'result',
                 success: false,
                 stdout: '',
                 stderr: '',
-                error: err instanceof Error ? err.message : String(err),
+                error: 'Pyodide не загружен.',
                 pyResults: { ast: {}, function: {} },
                 customVerdict: null,
+            });
+        } else if (data.type === 'run-interactive') {
+            self.postMessage({
+                type: 'result',
+                requestId: data.requestId,
+                result: { error: 'Pyodide не загружен.' },
             });
         }
         return;
     }
 
-    let stdout = '';
-    let stderr = '';
-    pyodide.setStdout({ write: (buffer) => { stdout += decoder.decode(buffer); return buffer.length; } });
-    pyodide.setStderr({ write: (buffer) => { stderr += decoder.decode(buffer); return buffer.length; } });
+    if (data.type === 'run-interactive') {
+        const { requestId, code } = data;
 
-    try {
-        await pyodide.runPythonAsync(code);
-    } catch (error) {
-        self.postMessage({
-            type: 'result',
-            success: false,
-            stdout,
-            stderr,
-            error: error instanceof Error ? error.message : String(error),
-            pyResults: { ast: {}, function: {} },
-            customVerdict: null,
-        });
+        let stdout = '';
+        let stderr = '';
+
+        pyodide.setStdout({ write: (buffer) => { stdout += decoder.decode(buffer); return buffer.length; } });
+        pyodide.setStderr({ write: (buffer) => { stderr += decoder.decode(buffer); return buffer.length; } });
+
+        try {
+            await pyodide.runPythonAsync(code);
+            self.postMessage({
+                type: 'result',
+                requestId,
+                result: { kind: 'stdout', stdout, stderr, error: null }
+            });
+        } catch (e) {
+            self.postMessage({
+                type: 'result',
+                requestId,
+                result: { kind: 'stdout', stdout: '', stderr: '', error: String(e) }
+            });
+        }
         return;
     }
 
-    const needsPython = checks.some((c) => c.type === 'ast' || c.type === 'function');
-    let pyResults: { ast: Record<number, AstResult>; function: Record<number, FunctionResult> } = { ast: {}, function: {} };
-    if (needsPython) {
-        try {
-            const raw = await pyodide.runPythonAsync(buildValidatorScript(code, checks));
-            pyResults = JSON.parse(String(raw)) as typeof pyResults;
-        } catch {
-            pyResults = { ast: {}, function: {} };
-        }
-    }
+    if (data.type === 'run') {
+        const { code, checks = [], validator } = data;
 
-    self.postMessage({
-        type: 'result',
-        success: true,
-        stdout,
-        stderr,
-        pyResults,
-        customVerdict: null,
-    });
+        if (validator) {
+            try {
+                const r = await runWithValidator(code, validator);
+                self.postMessage({
+                    type: 'result',
+                    success: r.execError === null,
+                    stdout: r.stdout,
+                    stderr: '',
+                    error: r.execError ?? undefined,
+                    pyResults: { ast: {}, function: {} },
+                    customVerdict: r.verdict,
+                });
+            } catch (err) {
+                self.postMessage({
+                    type: 'result',
+                    success: false,
+                    stdout: '',
+                    stderr: '',
+                    error: err instanceof Error ? err.message : String(err),
+                    pyResults: { ast: {}, function: {} },
+                    customVerdict: null,
+                });
+            }
+            return;
+        }
+
+        let stdout = '';
+        let stderr = '';
+        pyodide.setStdout({ write: (buffer) => { stdout += decoder.decode(buffer); return buffer.length; } });
+        pyodide.setStderr({ write: (buffer) => { stderr += decoder.decode(buffer); return buffer.length; } });
+
+        try {
+            await pyodide.runPythonAsync(code);
+        } catch (error) {
+            self.postMessage({
+                type: 'result',
+                success: false,
+                stdout,
+                stderr,
+                error: error instanceof Error ? error.message : String(error),
+                pyResults: { ast: {}, function: {} },
+                customVerdict: null,
+            });
+            return;
+        }
+
+        const needsPython = checks.some((c: Check) => c.type === 'ast' || c.type === 'function');
+        let pyResults: { ast: Record<number, AstResult>; function: Record<number, FunctionResult> } = { ast: {}, function: {} };
+
+        if (needsPython) {
+            try {
+                const raw = await pyodide.runPythonAsync(buildValidatorScript(code, checks));
+                pyResults = JSON.parse(String(raw)) as typeof pyResults;
+            } catch {
+                pyResults = { ast: {}, function: {} };
+            }
+        }
+
+        self.postMessage({
+            type: 'result',
+            success: true,
+            stdout,
+            stderr,
+            pyResults,
+            customVerdict: null,
+        });
+    }
 };
 
 export { };
