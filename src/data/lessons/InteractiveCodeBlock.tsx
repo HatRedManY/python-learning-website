@@ -35,6 +35,15 @@ export function InteractiveCodeBlock({ starterCode, output, caption }: Props) {
             {output === 'stdout' && result?.stdout && (
                 <pre style={{ padding: 8, background: '#f6f8fa', margin: 0 }}>{result.stdout}</pre>
             )}
+            {result?.base64 && (
+                <div style={{ padding: 8, textAlign: 'center' }}>
+                    <img
+                        src={`data:image/png;base64,${result.base64}`}
+                        alt="Результат"
+                        style={{ maxWidth: '100%', border: '1px solid #eee', borderRadius: 4 }}
+                    />
+                </div>
+            )}
         </div>
     );
 }
