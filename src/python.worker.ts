@@ -195,6 +195,33 @@ json.dumps(_r)
             self.postMessage({ type: 'result', requestId, result: { kind: 'image', ...parsed } });
             return;
         }
+        if (kind === 'plot') {
+            await pyodide.loadPackage('matplotlib');
+            const payloadB64 = toB64(code);
+            const script = `
+import matplotlib
+matplotlib.use('AGG')
+import matplotlib.pyplot as plt
+import io, base64, json
+_ns = {}
+try:
+    exec(compile(base64.b64decode("${payloadB64}").decode("utf-8"), "<student>", "exec"), _ns)
+    if not plt.get_fignums():
+        _r = {"error": "Код не создал ни одного графика (забудь plt.show(), просто вызови plt.plot)"}
+    else:
+        buf = io.BytesIO()
+        plt.savefig(buf, format='PNG')
+        plt.close('all')
+        _r = {"base64": base64.b64encode(buf.getvalue()).decode(), "error": None}
+except BaseException as e:
+    _r = {"error": type(e).__name__ + ": " + str(e)}
+json.dumps(_r)
+`;
+            const raw = await pyodide.runPythonAsync(script);
+            const parsed = JSON.parse(String(raw));
+            self.postMessage({ type: 'result', requestId, result: { kind: 'plot', ...parsed } });
+            return;
+        }
 
         return;
     }
