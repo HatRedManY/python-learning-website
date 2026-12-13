@@ -3,6 +3,10 @@ import './App.css';
 import { tasks } from './data/tasks';
 import { checkTask, type CheckResult, type PythonCheckResults } from './lib/checkTask';
 import type { CustomVerdict } from './types';
+import { LessonView } from './components/LessonView';
+
+// Импортируем наш новый урок
+import { workshopLesson } from './data/lessons/workshop';
 
 type WorkerMessage =
     | { type: 'ready' }
@@ -18,9 +22,12 @@ type WorkerMessage =
     };
 
 type Status = 'idle' | 'pass' | 'fail';
+type Mode = 'tasks' | 'lessons';
 
 function App() {
     const workerRef = useRef<Worker | null>(null);
+    const [mode, setMode] = useState<Mode>('tasks'); // Состояние: задания или уроки
+
     const [taskIndex, setTaskIndex] = useState(0);
     const [code, setCode] = useState(tasks[0].starterCode);
     const [output, setOutput] = useState('');
@@ -99,41 +106,81 @@ function App() {
 
     return (
         <div style={{ display: 'flex', height: '100vh' }}>
-            <div style={{ width: '30%', borderRight: '1px solid #ccc', padding: '1rem' }}>
-                <h2>Задание {taskIndex + 1} из {tasks.length}</h2>
-                <h3>{currentTask.title}</h3>
-                <p>{currentTask.description}</p>
-                <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem' }}>
-                    <button onClick={prevTask} disabled={tasks.length < 2}>Назад</button>
-                    <button onClick={nextTask} disabled={tasks.length < 2}>Следующее</button>
+            {/* ЛЕВАЯ ПАНЕЛЬ (Сайдбар) */}
+            <div style={{ width: '30%', borderRight: '1px solid #ccc', padding: '1rem', boxSizing: 'border-box', overflowY: 'auto' }}>
+
+                {/* Кнопки переключения режимов */}
+                <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
+                    <button
+                        onClick={() => setMode('tasks')}
+                        disabled={mode === 'tasks'}
+                        style={{ fontWeight: mode === 'tasks' ? 'bold' : 'normal' }}
+                    >
+                        Задания
+                    </button>
+                    <button
+                        onClick={() => setMode('lessons')}
+                        disabled={mode === 'lessons'}
+                        style={{ fontWeight: mode === 'lessons' ? 'bold' : 'normal' }}
+                    >
+                        Уроки
+                    </button>
                 </div>
+
+                {/* Рендер левой панели в зависимости от режима */}
+                {mode === 'tasks' ? (
+                    <>
+                        <h2>Задание {taskIndex + 1} из {tasks.length}</h2>
+                        <h3>{currentTask.title}</h3>
+                        <p>{currentTask.description}</p>
+                        <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem' }}>
+                            <button onClick={prevTask} disabled={tasks.length < 2}>Назад</button>
+                            <button onClick={nextTask} disabled={tasks.length < 2}>Следующее</button>
+                        </div>
+                    </>
+                ) : (
+                    <>
+                        <h2>Список уроков</h2>
+                        <p style={{ fontWeight: 'bold' }}>{workshopLesson.title}</p>
+                    </>
+                )}
             </div>
 
+            {/* ПРАВАЯ ПАНЕЛЬ (Контент) */}
             <div style={{ width: '70%', display: 'flex', flexDirection: 'column' }}>
-                <div style={{ flex: 1, padding: '1rem', borderBottom: '1px solid #ccc' }}>
-                    <h3>Редактор кода</h3>
-                    <button onClick={runCode} disabled={!isReady || isRunning}>{buttonLabel}</button>
-                    <textarea
-                        value={code}
-                        onChange={(e) => setCode(e.target.value)}
-                        spellCheck={false}
-                        style={{ width: '100%', height: '200px', fontFamily: 'monospace' }}
-                        placeholder="Ваш код на Python..."
-                    />
-                </div>
-                <div style={{ flex: 1, padding: '1rem' }}>
-                    <h3>Вывод</h3>
-                    <pre>{output || 'Здесь появится результат...'}</pre>
-                    {status === 'pass' && <p style={{ color: 'green', fontWeight: 'bold' }}>✅ Верно</p>}
-                    {status === 'fail' && (
-                        <div style={{ color: 'crimson' }}>
-                            <p style={{ fontWeight: 'bold' }}>❌ Неверно</p>
-                            <ul>
-                                {failures.map((f, i) => <li key={i}>{f.message}</li>)}
-                            </ul>
+
+                {mode === 'tasks' ? (
+                    // РЕЖИМ ЗАДАНИЙ
+                    <>
+                        <div style={{ flex: 1, padding: '1rem', borderBottom: '1px solid #ccc' }}>
+                            <h3>Редактор кода</h3>
+                            <button onClick={runCode} disabled={!isReady || isRunning}>{buttonLabel}</button>
+                            <textarea
+                                value={code}
+                                onChange={(e) => setCode(e.target.value)}
+                                spellCheck={false}
+                                style={{ width: '100%', height: '200px', fontFamily: 'monospace', marginTop: '0.5rem' }}
+                                placeholder="Ваш код на Python..."
+                            />
                         </div>
-                    )}
-                </div>
+                        <div style={{ flex: 1, padding: '1rem' }}>
+                            <h3>Вывод</h3>
+                            <pre>{output || 'Здесь появится результат...'}</pre>
+                            {status === 'pass' && <p style={{ color: 'green', fontWeight: 'bold' }}>✅ Верно</p>}
+                            {status === 'fail' && (
+                                <div style={{ color: 'crimson' }}>
+                                    <p style={{ fontWeight: 'bold' }}>❌ Неверно</p>
+                                    <ul>
+                                        {failures.map((f, i) => <li key={i}>{f.message}</li>)}
+                                    </ul>
+                                </div>
+                            )}
+                        </div>
+                    </>
+                ) : (
+                    // РЕЖИМ УРОКОВ
+                    <LessonView lesson={workshopLesson} />
+                )}
             </div>
         </div>
     );
