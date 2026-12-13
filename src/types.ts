@@ -1,35 +1,26 @@
 export type ComparisonMode = 'exact' | 'trim';
 
-export type OutputCheck = {
-    type: 'output';
-    expectedStdout: string;
-    comparison:
-    ComparisonMode
-};
-
+export type OutputCheck = { type: 'output'; expectedStdout: string; comparison: ComparisonMode };
 export type AstCheck = {
     type: 'ast';
     requireNodes?: string[];
-    forbidNodes?: string[]
+    forbidNodes?: string[];
+    forbidLiterals?: unknown[];
 };
+export type FunctionCase = { args: unknown[]; expected: unknown };
+export type FunctionCheck = { type: 'function'; functionName: string; cases: FunctionCase[] };
+export type RegexCheck = { type: 'regex'; pattern: string; flags?: string };
+export type JsonCheck = { type: 'json'; expected: unknown };
+export type ContainsCheck = { type: 'contains'; substring: string; caseSensitive?: boolean };
+export type Check =
+    | OutputCheck
+    | AstCheck
+    | FunctionCheck
+    | RegexCheck
+    | JsonCheck
+    | ContainsCheck;
 
-export type FunctionCase = {
-    args: unknown[];
-    expected: unknown
-};
-
-export type FunctionCheck = {
-    type: 'function';
-    functionName: string; cases:
-    FunctionCase[]
-};
-
-export type Check = OutputCheck | AstCheck | FunctionCheck;
-
-export type CustomVerdict = {
-    passed: boolean;
-    message?: string
-};
+export type CustomVerdict = { passed: boolean; message?: string };
 
 export type Task = {
     id: string;
@@ -38,4 +29,13 @@ export type Task = {
     starterCode: string;
     checks?: Check[];
     validator?: string;
+};
+
+export type Lesson = {
+    id: string;
+    title: string;
+    description: string;
+    topic: 'basics' | 'conditions' | 'loops' | 'strings' | 'lists' | 'dicts' | 'functions' | 'errors';
+    content: string;
+    relatedTaskId?: string;
 };
