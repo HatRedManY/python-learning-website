@@ -6,7 +6,7 @@ import { tasks } from './data/tasks';
 import { checkTask, type CheckResult, type PythonCheckResults } from './lib/checkTask';
 import type { CustomVerdict } from './types';
 import { LessonView } from './components/LessonView';
-import { loadCompletedTasks, markTaskCompleted } from './lib/progress';
+import { loadCompletedTasks, loadTaskCode, markTaskCompleted, saveTaskCode } from './lib/progress';
 
 import { workshopLesson } from './data/lessons/workshop';
 import { pillowLesson, pyplotLesson } from './data/lessons/media';
@@ -92,7 +92,9 @@ function App() {
     }, []);
 
     useEffect(() => {
-        setCode(tasks[taskIndex].starterCode);
+        const task = tasks[taskIndex];
+        const saved = loadTaskCode(task.id);
+        setCode(saved ?? task.starterCode);
         setOutput('');
         setStatus('idle');
         setFailures([]);
@@ -186,7 +188,10 @@ function App() {
                                     value={code}
                                     height="200px"
                                     extensions={[python()]}
-                                    onChange={(value) => setCode(value)}
+                                    onChange={(value) => {
+                                        setCode(value);
+                                        saveTaskCode(currentTask.id, value);
+                                    }}
                                 />
                             </div>
                         </div>
