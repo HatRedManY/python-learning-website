@@ -24,4 +24,20 @@ export const tasks: Task[] = [
         starterCode: 'def add(a, b):\n    # ваш код\n    pass',
         validator: defineAddValidator,
     },
+    {
+        id: 'sum-from-stdin',
+        title: 'Сумма двух чисел из ввода',
+        description: 'Считайте два целых числа из стандартного ввода (каждое на новой строке) и выведите их сумму.',
+        starterCode: 'a = int(input())\nb = int(input())\nprint(a + b)',
+        stdin: '2\n3',
+        checks: [{ type: 'output', expectedStdout: '5\n', comparison: 'trim' }],
+    },
+    {
+        id: 'greet-from-stdin',
+        title: 'Приветствие из ввода',
+        description: 'Считайте имя из стандартного ввода и выведите «Привет, <имя>!».',
+        starterCode: 'name = input()\nprint(f"Привет, {name}!")',
+        stdin: 'Аня\n',
+        checks: [{ type: 'output', expectedStdout: 'Привет, Аня!\n', comparison: 'exact' }],
+    },
 ];
