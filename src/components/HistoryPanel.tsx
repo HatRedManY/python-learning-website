@@ -3,9 +3,10 @@ import type { RunRecord } from '../lib/history';
 type Props = {
     records: RunRecord[];
     onClear?: () => void;
+    onRestore?: (record: RunRecord) => void;
 };
 
-export function HistoryPanel({ records, onClear }: Props) {
+export function HistoryPanel({ records, onClear, onRestore }: Props) {
     if (records.length === 0) return null;
 
     return (
@@ -74,6 +75,15 @@ export function HistoryPanel({ records, onClear }: Props) {
                             >
                                 {(r.error || r.stdout).slice(0, 80)}
                             </div>
+                        )}
+
+                        {onRestore && (
+                            <button
+                                onClick={() => onRestore(r)}
+                                style={{ marginTop: '0.3rem', fontSize: '0.85em' }}
+                            >
+                                Восстановить код
+                            </button>
                         )}
                     </li>
                 ))}
