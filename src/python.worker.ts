@@ -75,18 +75,59 @@ function setupStdin(stdinString: string) {
     });
 }
 
-function buildValidatorScript(code: string, checks: Check[]): string {
-    const payloadB64 = toB64(JSON.stringify({ code, checks }));
+function buildValidatorScript(code: string, checks: Check[], stdin: string): string {
+    const payloadB64 = toB64(JSON.stringify({ code, checks, stdin }));
     return `
-import ast, base64, json
+import ast, base64, json, re
 _p = json.loads(base64.b64decode("${payloadB64}").decode("utf-8"))
 _code = _p["code"]
 _checks = _p["checks"]
+_stdin_lines = _p.get("stdin", "").splitlines()
 _ast = {}
 _func = {}
+_resolved = {}
+
+def _sub_stdin(m):
+    idx = int(m.group(1))
+    if 0 <= idx < len(_stdin_lines):
+        return _stdin_lines[idx]
+    return ""
+
+def _sub_expr(m):
+    expr = m.group(1).strip()
+    try:
+        val = eval(expr, {
+            "__builtins__": {
+                "int": int,
+                "float": float,
+                "str": str,
+                "len": len,
+                "sum": sum,
+                "abs": abs,
+                "min": min,
+                "max": max,
+                "round": round,
+                "list": list,
+                "set": set,
+                "tuple": tuple,
+                "dict": dict,
+                "bool": bool,
+                "range": range,
+            },
+            "stdin": _stdin_lines,
+        })
+        return str(val)
+    except Exception as e:
+        return "{ERROR:" + str(e) + "}"
 
 for _i, _c in enumerate(_checks):
-    if _c["type"] == "ast":
+    if _c["type"] == "output":
+        _tpl = _c.get("expectedStdout", "")
+        if "{" in _tpl:
+            _t = re.sub(r"\\{stdin:(\\d+)\\}", _sub_stdin, _tpl)
+            _t = re.sub(r"\\{=(.*?)\\}", _sub_expr, _t, flags=re.DOTALL)
+            _resolved[_i] = _t
+    elif _c["type"] == "ast":
         try:
             _tree = ast.parse(_code)
             _nodes = sorted({type(_n).__name__ for _n in ast.walk(_tree)})
@@ -107,7 +148,7 @@ for _i, _c in enumerate(_checks):
                 _cases.append({"ok": False, "error": str(_e)})
         _func[_i] = {"cases": _cases}
 
-json.dumps({"ast": _ast, "function": _func}, default=str)
+json.dumps({"ast": _ast, "function": _func, "resolvedOutput": _resolved}, default=str)
 `;
 }
 
@@ -317,12 +358,23 @@ json.dumps(_r)
             return;
         }
 
-        const needsPython = checks.some((c: Check) => c.type === 'ast' || c.type === 'function');
-        let pyResults: { ast: Record<number, AstResult>; function: Record<number, FunctionResult> } = { ast: {}, function: {} };
+        const needsPython = checks.some(
+            (c: Check) =>
+                c.type === 'ast' ||
+                c.type === 'function' ||
+                (c.type === 'output' &&
+                    (c.expectedStdout.includes('{stdin:') || c.expectedStdout.includes('{='))),
+        );
+
+        let pyResults: {
+            ast: Record<number, AstResult>;
+            function: Record<number, FunctionResult>;
+            resolvedOutput?: Record<number, string>;
+        } = { ast: {}, function: {} };
 
         if (needsPython) {
             try {
-                const raw = await pyodide.runPythonAsync(buildValidatorScript(code, checks));
+                const raw = await pyodide.runPythonAsync(buildValidatorScript(code, checks, stdin));
                 pyResults = JSON.parse(String(raw)) as typeof pyResults;
             } catch {
                 pyResults = { ast: {}, function: {} };
