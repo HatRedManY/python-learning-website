@@ -2,14 +2,17 @@ type PyodideInstance = {
     runPythonAsync: (code: string) => Promise<unknown>;
     setStdout: (opts: { write: (buffer: Uint8Array) => number }) => void;
     setStderr: (opts: { write: (buffer: Uint8Array) => number }) => void;
-    setStdin: (opts: { stdin?: string }) => void;
+    setStdin: (opts: { stdin: () => string | null }) => void;
     loadPackage: (pkg: string) => Promise<void>;
 };
 
 type Check =
     | { type: 'output'; expectedStdout: string; comparison: 'exact' | 'trim' }
     | { type: 'ast'; requireNodes?: string[]; forbidNodes?: string[]; forbidLiterals?: unknown[] }
-    | { type: 'function'; functionName: string; cases: { args: unknown[]; expected: unknown }[] };
+    | { type: 'function'; functionName: string; cases: { args: unknown[]; expected: unknown }[] }
+    | { type: 'regex'; pattern: string; flags?: string }
+    | { type: 'json'; expected: unknown }
+    | { type: 'contains'; substring: string; caseSensitive?: boolean };
 
 type AstResult = { nodes: string[]; literals?: unknown[]; error?: string };
 type FunctionResult = { cases: { ok: boolean; value?: unknown; error?: string }[] };
@@ -47,6 +50,29 @@ function toB64(s: string): string {
     let binary = '';
     for (const b of bytes) binary += String.fromCharCode(b);
     return btoa(binary);
+}
+
+function setupStdin(stdinString: string) {
+    const normalized = (stdinString ?? '').replace(/\r\n/g, '\n');
+    let lines: string[] = [];
+
+    if (normalized.length > 0) {
+        lines = normalized.split('\n');
+        if (normalized.endsWith('\n')) {
+            lines.pop();
+        }
+    }
+
+    let index = 0;
+
+    pyodide!.setStdin({
+        stdin: () => {
+            if (index < lines.length) {
+                return lines[index++] + '\n';
+            }
+            return null;
+        },
+    });
 }
 
 function buildValidatorScript(code: string, checks: Check[]): string {
@@ -160,20 +186,29 @@ self.onmessage = async (event: MessageEvent<IncomingMessage>) => {
         if (kind === 'stdout') {
             let stdout = '';
             let stderr = '';
+            setupStdin('');
             pyodide.setStdout({ write: (buffer) => { stdout += decoder.decode(buffer); return buffer.length; } });
             pyodide.setStderr({ write: (buffer) => { stderr += decoder.decode(buffer); return buffer.length; } });
-            pyodide.setStdin({ stdin: '' });
 
             try {
                 await pyodide.runPythonAsync(code);
-                self.postMessage({ type: 'result', requestId, result: { kind: 'stdout', stdout, stderr, error: null } });
+                self.postMessage({
+                    type: 'result',
+                    requestId,
+                    result: { kind: 'stdout', stdout, stderr, error: null },
+                });
             } catch (e) {
-                self.postMessage({ type: 'result', requestId, result: { kind: 'stdout', stdout: '', stderr: '', error: String(e) } });
+                self.postMessage({
+                    type: 'result',
+                    requestId,
+                    result: { kind: 'stdout', stdout: '', stderr: '', error: String(e) },
+                });
             }
             return;
         }
 
         if (kind === 'image') {
+            setupStdin('');
             await pyodide.loadPackage('pillow');
             const payloadB64 = toB64(code);
             const script = `
@@ -200,6 +235,7 @@ json.dumps(_r)
         }
 
         if (kind === 'plot') {
+            setupStdin('');
             await pyodide.loadPackage('matplotlib');
             const payloadB64 = toB64(code);
             const script = `
@@ -233,7 +269,7 @@ json.dumps(_r)
     if (data.type === 'run') {
         const { code, checks = [], validator, stdin = '' } = data;
 
-        pyodide.setStdin({ stdin });
+        setupStdin(stdin);
 
         if (validator) {
             try {
