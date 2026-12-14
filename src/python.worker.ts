@@ -2,15 +2,19 @@ type PyodideInstance = {
     runPythonAsync: (code: string) => Promise<unknown>;
     setStdout: (opts: { write: (buffer: Uint8Array) => number }) => void;
     setStderr: (opts: { write: (buffer: Uint8Array) => number }) => void;
+    setStdin: (opts: { stdin: () => string | null }) => void;
     loadPackage: (pkg: string) => Promise<void>;
 };
 
 type Check =
     | { type: 'output'; expectedStdout: string; comparison: 'exact' | 'trim' }
-    | { type: 'ast'; requireNodes?: string[]; forbidNodes?: string[] }
-    | { type: 'function'; functionName: string; cases: { args: unknown[]; expected: unknown }[] };
+    | { type: 'ast'; requireNodes?: string[]; forbidNodes?: string[]; forbidLiterals?: unknown[] }
+    | { type: 'function'; functionName: string; cases: { args: unknown[]; expected: unknown }[] }
+    | { type: 'regex'; pattern: string; flags?: string }
+    | { type: 'json'; expected: unknown }
+    | { type: 'contains'; substring: string; caseSensitive?: boolean };
 
-type AstResult = { nodes: string[]; error?: string };
+type AstResult = { nodes: string[]; literals?: unknown[]; error?: string };
 type FunctionResult = { cases: { ok: boolean; value?: unknown; error?: string }[] };
 type CustomVerdict = { passed: boolean; message?: string };
 
@@ -38,7 +42,7 @@ async function initPyodide() {
 const pyodideReadyPromise = initPyodide();
 
 type IncomingMessage =
-    | { type: 'run'; code: string; checks?: Check[]; validator?: string }
+    | { type: 'run'; code: string; checks?: Check[]; validator?: string; stdin?: string }
     | { type: 'run-interactive'; requestId: number; code: string; kind: 'stdout' | 'image' | 'plot' };
 
 function toB64(s: string): string {
@@ -48,24 +52,89 @@ function toB64(s: string): string {
     return btoa(binary);
 }
 
-function buildValidatorScript(code: string, checks: Check[]): string {
-    const payloadB64 = toB64(JSON.stringify({ code, checks }));
+function setupStdin(stdinString: string) {
+    const normalized = (stdinString ?? '').replace(/\r\n/g, '\n');
+    let lines: string[] = [];
+
+    if (normalized.length > 0) {
+        lines = normalized.split('\n');
+        if (normalized.endsWith('\n')) {
+            lines.pop();
+        }
+    }
+
+    let index = 0;
+
+    pyodide!.setStdin({
+        stdin: () => {
+            if (index < lines.length) {
+                return lines[index++] + '\n';
+            }
+            return null;
+        },
+    });
+}
+
+function buildValidatorScript(code: string, checks: Check[], stdin: string): string {
+    const payloadB64 = toB64(JSON.stringify({ code, checks, stdin }));
     return `
-import ast, base64, json
+import ast, base64, json, re
 _p = json.loads(base64.b64decode("${payloadB64}").decode("utf-8"))
 _code = _p["code"]
 _checks = _p["checks"]
+_stdin_lines = _p.get("stdin", "").splitlines()
 _ast = {}
 _func = {}
+_resolved = {}
+
+def _sub_stdin(m):
+    idx = int(m.group(1))
+    if 0 <= idx < len(_stdin_lines):
+        return _stdin_lines[idx]
+    return ""
+
+def _sub_expr(m):
+    expr = m.group(1).strip()
+    try:
+        val = eval(expr, {
+            "__builtins__": {
+                "int": int,
+                "float": float,
+                "str": str,
+                "len": len,
+                "sum": sum,
+                "abs": abs,
+                "min": min,
+                "max": max,
+                "round": round,
+                "list": list,
+                "set": set,
+                "tuple": tuple,
+                "dict": dict,
+                "bool": bool,
+                "range": range,
+            },
+            "stdin": _stdin_lines,
+        })
+        return str(val)
+    except Exception as e:
+        return "{ERROR:" + str(e) + "}"
 
 for _i, _c in enumerate(_checks):
-    if _c["type"] == "ast":
+    if _c["type"] == "output":
+        _tpl = _c.get("expectedStdout", "")
+        if "{" in _tpl:
+            _t = re.sub(r"\\{stdin:(\\d+)\\}", _sub_stdin, _tpl)
+            _t = re.sub(r"\\{=(.*?)\\}", _sub_expr, _t, flags=re.DOTALL)
+            _resolved[_i] = _t
+    elif _c["type"] == "ast":
         try:
             _tree = ast.parse(_code)
             _nodes = sorted({type(_n).__name__ for _n in ast.walk(_tree)})
-            _ast[_i] = {"nodes": _nodes}
+            _literals = [_n.value for _n in ast.walk(_tree) if isinstance(_n, ast.Constant)]
+            _ast[_i] = {"nodes": _nodes, "literals": _literals}
         except SyntaxError as _e:
-            _ast[_i] = {"nodes": [], "error": str(_e)}
+            _ast[_i] = {"nodes": [], "literals": [], "error": str(_e)}
     elif _c["type"] == "function":
         _cases = []
         for _case in _c["cases"]:
@@ -79,7 +148,7 @@ for _i, _c in enumerate(_checks):
                 _cases.append({"ok": False, "error": str(_e)})
         _func[_i] = {"cases": _cases}
 
-json.dumps({"ast": _ast, "function": _func}, default=str)
+json.dumps({"ast": _ast, "function": _func, "resolvedOutput": _resolved}, default=str)
 `;
 }
 
@@ -158,19 +227,29 @@ self.onmessage = async (event: MessageEvent<IncomingMessage>) => {
         if (kind === 'stdout') {
             let stdout = '';
             let stderr = '';
+            setupStdin('');
             pyodide.setStdout({ write: (buffer) => { stdout += decoder.decode(buffer); return buffer.length; } });
             pyodide.setStderr({ write: (buffer) => { stderr += decoder.decode(buffer); return buffer.length; } });
 
             try {
                 await pyodide.runPythonAsync(code);
-                self.postMessage({ type: 'result', requestId, result: { kind: 'stdout', stdout, stderr, error: null } });
+                self.postMessage({
+                    type: 'result',
+                    requestId,
+                    result: { kind: 'stdout', stdout, stderr, error: null },
+                });
             } catch (e) {
-                self.postMessage({ type: 'result', requestId, result: { kind: 'stdout', stdout: '', stderr: '', error: String(e) } });
+                self.postMessage({
+                    type: 'result',
+                    requestId,
+                    result: { kind: 'stdout', stdout: '', stderr: '', error: String(e) },
+                });
             }
             return;
         }
 
         if (kind === 'image') {
+            setupStdin('');
             await pyodide.loadPackage('pillow');
             const payloadB64 = toB64(code);
             const script = `
@@ -195,7 +274,9 @@ json.dumps(_r)
             self.postMessage({ type: 'result', requestId, result: { kind: 'image', ...parsed } });
             return;
         }
+
         if (kind === 'plot') {
+            setupStdin('');
             await pyodide.loadPackage('matplotlib');
             const payloadB64 = toB64(code);
             const script = `
@@ -227,7 +308,9 @@ json.dumps(_r)
     }
 
     if (data.type === 'run') {
-        const { code, checks = [], validator } = data;
+        const { code, checks = [], validator, stdin = '' } = data;
+
+        setupStdin(stdin);
 
         if (validator) {
             try {
@@ -275,12 +358,23 @@ json.dumps(_r)
             return;
         }
 
-        const needsPython = checks.some((c: Check) => c.type === 'ast' || c.type === 'function');
-        let pyResults: { ast: Record<number, AstResult>; function: Record<number, FunctionResult> } = { ast: {}, function: {} };
+        const needsPython = checks.some(
+            (c: Check) =>
+                c.type === 'ast' ||
+                c.type === 'function' ||
+                (c.type === 'output' &&
+                    (c.expectedStdout.includes('{stdin:') || c.expectedStdout.includes('{='))),
+        );
+
+        let pyResults: {
+            ast: Record<number, AstResult>;
+            function: Record<number, FunctionResult>;
+            resolvedOutput?: Record<number, string>;
+        } = { ast: {}, function: {} };
 
         if (needsPython) {
             try {
-                const raw = await pyodide.runPythonAsync(buildValidatorScript(code, checks));
+                const raw = await pyodide.runPythonAsync(buildValidatorScript(code, checks, stdin));
                 pyResults = JSON.parse(String(raw)) as typeof pyResults;
             } catch {
                 pyResults = { ast: {}, function: {} };

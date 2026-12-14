@@ -29,6 +29,7 @@ export type Task = {
     starterCode: string;
     checks?: Check[];
     validator?: string;
+    stdin?: string;
 };
 
 export type LessonBlock =
