@@ -6,7 +6,12 @@ import { tasks } from './data/tasks';
 import { checkTask, type CheckResult, type PythonCheckResults } from './lib/checkTask';
 import type { CustomVerdict } from './types';
 import { LessonView } from './components/LessonView';
-import { loadCompletedTasks, loadTaskCode, markTaskCompleted, saveTaskCode } from './lib/progress';
+import {
+    loadCompletedTasks,
+    loadTaskCode,
+    markTaskCompleted,
+    saveTaskCode,
+} from './lib/progress';
 
 import { workshopLesson } from './data/lessons/workshop';
 import { pillowLesson, pyplotLesson } from './data/lessons/media';
@@ -29,12 +34,15 @@ type Mode = 'tasks' | 'lessons';
 
 function App() {
     const workerRef = useRef<Worker | null>(null);
+    const timeoutRef = useRef<number | null>(null);
 
     const [mode, setMode] = useState<Mode>('tasks');
     const [taskIndex, setTaskIndex] = useState(0);
     const [lessonIndex, setLessonIndex] = useState(0);
 
-    const [completedTasks, setCompletedTasks] = useState<string[]>(() => loadCompletedTasks());
+    const [completedTasks, setCompletedTasks] = useState<string[]>(() =>
+        loadCompletedTasks(),
+    );
 
     const [code, setCode] = useState(tasks[0].starterCode);
     const [stdin, setStdin] = useState(tasks[0].stdin ?? '');
@@ -46,29 +54,55 @@ function App() {
 
     const currentTask = tasks[taskIndex];
     const currentTaskRef = useRef(currentTask);
-    useEffect(() => { currentTaskRef.current = currentTask; }, [currentTask]);
+    useEffect(() => {
+        currentTaskRef.current = currentTask;
+    }, [currentTask]);
 
     const stdinRef = useRef(stdin);
-    useEffect(() => { stdinRef.current = stdin; }, [stdin]);
+    useEffect(() => {
+        stdinRef.current = stdin;
+    }, [stdin]);
 
     const allLessons = [workshopLesson, pillowLesson, pyplotLesson];
 
-    useEffect(() => {
-        const worker = new Worker(new URL('./python.worker.ts', import.meta.url), { type: 'module' });
+    const clearTimer = () => {
+        if (timeoutRef.current != null) {
+            window.clearTimeout(timeoutRef.current);
+            timeoutRef.current = null;
+        }
+    };
+
+    const createWorker = () => {
+        const worker = new Worker(new URL('./python.worker.ts', import.meta.url), {
+            type: 'module',
+        });
+        setIsReady(false);
 
         worker.onmessage = (event: MessageEvent<WorkerMessage>) => {
             const message = event.data;
 
-            if (message.type === 'ready') { setIsReady(true); return; }
-            if (message.type === 'error') { setIsRunning(false); setOutput(`Ошибка Pyodide: ${message.message}`); return; }
+            if (message.type === 'ready') {
+                setIsReady(true);
+                return;
+            }
+
+            if (message.type === 'error') {
+                clearTimer();
+                setIsRunning(false);
+                setOutput(`Ошибка Pyodide: ${message.message}`);
+                return;
+            }
 
             if (message.type === 'result') {
+                clearTimer();
                 setIsRunning(false);
                 setOutput(message.stdout || '(нет вывода)');
 
                 if (!message.success) {
                     setStatus('fail');
-                    setFailures([{ type: 'output', passed: false, message: message.error }]);
+                    setFailures([
+                        { type: 'output', passed: false, message: message.error },
+                    ]);
                     return;
                 }
 
@@ -90,10 +124,31 @@ function App() {
             }
         };
 
-        worker.onerror = (err) => { setIsRunning(false); setOutput(`Ошибка воркера: ${err.message}`); };
-        workerRef.current = worker;
+        worker.onerror = (err) => {
+            clearTimer();
+            setIsRunning(false);
+            setOutput(`Ошибка воркера: ${err.message}`);
+        };
 
-        return () => { worker.terminate(); workerRef.current = null; };
+        workerRef.current = worker;
+        return worker;
+    };
+
+    const restartWorker = () => {
+        clearTimer();
+        workerRef.current?.terminate();
+        workerRef.current = null;
+        setIsRunning(false);
+        createWorker();
+    };
+
+    useEffect(() => {
+        createWorker();
+        return () => {
+            clearTimer();
+            workerRef.current?.terminate();
+            workerRef.current = null;
+        };
     }, []);
 
     useEffect(() => {
@@ -112,6 +167,12 @@ function App() {
         setOutput('Выполнение...');
         setStatus('idle');
         setFailures([]);
+
+        timeoutRef.current = window.setTimeout(() => {
+            restartWorker();
+            setOutput('');
+        }, 5000);
+
         workerRef.current.postMessage({
             type: 'run',
             code,
@@ -122,13 +183,26 @@ function App() {
     };
 
     const nextTask = () => setTaskIndex((i) => (i + 1) % tasks.length);
-    const prevTask = () => setTaskIndex((i) => (i - 1 + tasks.length) % tasks.length);
+    const prevTask = () =>
+        setTaskIndex((i) => (i - 1 + tasks.length) % tasks.length);
 
-    const buttonLabel = !isReady ? 'Загрузка Python...' : isRunning ? 'Выполнение...' : 'Запустить';
+    const buttonLabel = !isReady
+        ? 'Загрузка Python...'
+        : isRunning
+            ? 'Выполнение...'
+            : 'Запустить';
 
     return (
         <div style={{ display: 'flex', height: '100vh' }}>
-            <div style={{ width: '30%', borderRight: '1px solid #ccc', padding: '1rem', boxSizing: 'border-box', overflowY: 'auto' }}>
+            <div
+                style={{
+                    width: '30%',
+                    borderRight: '1px solid #ccc',
+                    padding: '1rem',
+                    boxSizing: 'border-box',
+                    overflowY: 'auto',
+                }}
+            >
                 <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
                     <button
                         onClick={() => setMode('tasks')}
@@ -148,13 +222,19 @@ function App() {
 
                 {mode === 'tasks' ? (
                     <>
-                        <h2>Задание {taskIndex + 1} из {tasks.length}</h2>
+                        <h2>
+                            Задание {taskIndex + 1} из {tasks.length}
+                        </h2>
                         <h3>{currentTask.title}</h3>
                         <p>{currentTask.description}</p>
 
                         <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem' }}>
-                            <button onClick={prevTask} disabled={tasks.length < 2}>Назад</button>
-                            <button onClick={nextTask} disabled={tasks.length < 2}>Следующее</button>
+                            <button onClick={prevTask} disabled={tasks.length < 2}>
+                                Назад
+                            </button>
+                            <button onClick={nextTask} disabled={tasks.length < 2}>
+                                Следующее
+                            </button>
                         </div>
 
                         <ul style={{ listStyle: 'none', padding: 0, marginTop: '1rem' }}>
@@ -198,7 +278,7 @@ function App() {
                                             cursor: 'pointer',
                                             background: i === lessonIndex ? '#e0e0e0' : 'transparent',
                                             border: '1px solid #ccc',
-                                            borderRadius: '4px'
+                                            borderRadius: '4px',
                                         }}
                                     >
                                         {lesson.title}
@@ -210,14 +290,37 @@ function App() {
                 )}
             </div>
 
-            <div style={{ width: '70%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+            <div
+                style={{
+                    width: '70%',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    overflow: 'hidden',
+                }}
+            >
                 {mode === 'tasks' ? (
                     <>
-                        <div style={{ flex: 1, padding: '1rem', borderBottom: '1px solid #ccc', overflowY: 'auto' }}>
+                        <div
+                            style={{
+                                flex: 1,
+                                padding: '1rem',
+                                borderBottom: '1px solid #ccc',
+                                overflowY: 'auto',
+                            }}
+                        >
                             <h3>Редактор кода</h3>
-                            <button onClick={runCode} disabled={!isReady || isRunning}>{buttonLabel}</button>
+                            <button onClick={runCode} disabled={!isReady || isRunning}>
+                                {buttonLabel}
+                            </button>
 
-                            <div style={{ marginTop: '0.5rem', border: '1px solid #ccc', borderRadius: '4px', overflow: 'hidden' }}>
+                            <div
+                                style={{
+                                    marginTop: '0.5rem',
+                                    border: '1px solid #ccc',
+                                    borderRadius: '4px',
+                                    overflow: 'hidden',
+                                }}
+                            >
                                 <CodeMirror
                                     value={code}
                                     height="200px"
@@ -230,7 +333,14 @@ function App() {
                             </div>
 
                             <div style={{ marginTop: '0.75rem' }}>
-                                <label style={{ fontSize: '0.9em', color: '#666', display: 'block', marginBottom: '0.25rem' }}>
+                                <label
+                                    style={{
+                                        fontSize: '0.9em',
+                                        color: '#666',
+                                        display: 'block',
+                                        marginBottom: '0.25rem',
+                                    }}
+                                >
                                     Входные данные (stdin, по одной строке на каждый input()):
                                 </label>
                                 <textarea
@@ -256,12 +366,16 @@ function App() {
                         <div style={{ flex: 1, padding: '1rem', overflowY: 'auto' }}>
                             <h3>Вывод</h3>
                             <pre>{output || 'Здесь появится результат...'}</pre>
-                            {status === 'pass' && <p style={{ color: 'green', fontWeight: 'bold' }}>✅ Верно</p>}
+                            {status === 'pass' && (
+                                <p style={{ color: 'green', fontWeight: 'bold' }}>✅ Верно</p>
+                            )}
                             {status === 'fail' && (
                                 <div style={{ color: 'crimson' }}>
                                     <p style={{ fontWeight: 'bold' }}>❌ Неверно</p>
                                     <ul>
-                                        {failures.map((f, i) => <li key={i}>{f.message}</li>)}
+                                        {failures.map((f, i) => (
+                                            <li key={i}>{f.message}</li>
+                                        ))}
                                     </ul>
                                 </div>
                             )}
