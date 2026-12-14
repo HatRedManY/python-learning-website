@@ -16,6 +16,7 @@ export function InteractiveCodeBlock({ starterCode, output, caption }: Props) {
     const [running, setRunning] = useState(false);
 
     const handleRun = async () => {
+        if (!isReady || running) return;
         setRunning(true);
         setResult(null);
         const res = await run(code, output as any);
@@ -23,9 +24,16 @@ export function InteractiveCodeBlock({ starterCode, output, caption }: Props) {
         setRunning(false);
     };
 
+    const handleKeyDown = (e: React.KeyboardEvent) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+            e.preventDefault();
+            void handleRun();
+        }
+    };
+
     return (
         <div style={{ margin: '1rem 0', border: '1px solid #ddd', borderRadius: 6 }}>
-            <div style={{ borderBottom: '1px solid #ddd' }}>
+            <div style={{ borderBottom: '1px solid #ddd' }} onKeyDown={handleKeyDown}>
                 <CodeMirror
                     value={code}
                     height="120px"
@@ -36,7 +44,7 @@ export function InteractiveCodeBlock({ starterCode, output, caption }: Props) {
 
             <div style={{ padding: 8, display: 'flex', gap: 10, alignItems: 'center' }}>
                 <button onClick={handleRun} disabled={!isReady || running}>
-                    {!isReady ? 'Загрузка...' : running ? '...' : 'Запустить'}
+                    {!isReady ? 'Загрузка...' : running ? '...' : 'Запустить (Ctrl+Enter)'}
                 </button>
                 {caption && <span style={{ fontSize: '0.9em', color: '#666' }}>{caption}</span>}
             </div>
