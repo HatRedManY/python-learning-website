@@ -134,11 +134,20 @@ function App() {
         return worker;
     };
 
-    const restartWorker = () => {
+    const restartWorker = (timeoutReason?: string) => {
         clearTimer();
         workerRef.current?.terminate();
         workerRef.current = null;
         setIsRunning(false);
+
+        if (timeoutReason) {
+            setStatus('fail');
+            setOutput('');
+            setFailures([
+                { type: 'output', passed: false, message: timeoutReason },
+            ]);
+        }
+
         createWorker();
     };
 
@@ -169,8 +178,7 @@ function App() {
         setFailures([]);
 
         timeoutRef.current = window.setTimeout(() => {
-            restartWorker();
-            setOutput('');
+            restartWorker('Превышено время выполнения (5 секунд)');
         }, 5000);
 
         workerRef.current.postMessage({
