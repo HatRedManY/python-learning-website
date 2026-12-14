@@ -6,13 +6,18 @@ import { tasks } from './data/tasks';
 import { checkTask, type CheckResult, type PythonCheckResults } from './lib/checkTask';
 import type { CustomVerdict } from './types';
 import { LessonView } from './components/LessonView';
+import { HistoryPanel } from './components/HistoryPanel';
 import {
     loadCompletedTasks,
     loadTaskCode,
     markTaskCompleted,
     saveTaskCode,
 } from './lib/progress';
-import { addRunToHistory, loadHistory } from './lib/history';
+import {
+    addRunToHistory,
+    clearHistory,
+    loadHistory,
+} from './lib/history';
 
 import { workshopLesson } from './data/lessons/workshop';
 import { pillowLesson, pyplotLesson } from './data/lessons/media';
@@ -430,6 +435,11 @@ function App() {
                                     </ul>
                                 </div>
                             )}
+
+                            <HistoryPanel
+                                records={history}
+                                onClear={() => setHistory(clearHistory())}
+                            />
                         </div>
                     </>
                 ) : (
