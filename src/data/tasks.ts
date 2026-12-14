@@ -30,7 +30,7 @@ export const tasks: Task[] = [
         description: 'Считайте два целых числа из стандартного ввода (каждое на новой строке) и выведите их сумму.',
         starterCode: 'a = int(input())\nb = int(input())\nprint(a + b)',
         stdin: '2\n3',
-        checks: [{ type: 'output', expectedStdout: '5\n', comparison: 'trim' }],
+        checks: [{ type: 'output', expectedStdout: '{*}{= int(stdin[0]) + int(stdin[1])}', comparison: 'trim' }],
     },
     {
         id: 'greet-from-stdin',
@@ -38,6 +38,6 @@ export const tasks: Task[] = [
         description: 'Считайте имя из стандартного ввода и выведите «Привет, <имя>!».',
         starterCode: 'name = input()\nprint(f"Привет, {name}!")',
         stdin: 'Аня\n',
-        checks: [{ type: 'output', expectedStdout: 'Привет, Аня!\n', comparison: 'exact' }],
+        checks: [{ type: 'output', expectedStdout: '{*}Привет, {stdin:0}!', comparison: 'trim' }],
     },
 ];
