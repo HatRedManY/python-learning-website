@@ -10,7 +10,7 @@ type Props = {
 };
 
 export function InteractiveCodeBlock({ starterCode, output, caption }: Props) {
-    const { isReady, run, stop } = usePythonWorker();
+    const { isReady, run } = usePythonWorker();
     const [code, setCode] = useState(starterCode);
     const [result, setResult] = useState<any>(null);
     const [running, setRunning] = useState(false);
@@ -21,12 +21,6 @@ export function InteractiveCodeBlock({ starterCode, output, caption }: Props) {
         setResult(null);
         const res = await run(code, output as any);
         setResult(res);
-        setRunning(false);
-    };
-
-    const handleStop = () => {
-        stop();
-        setResult({ error: 'Выполнение остановлено' });
         setRunning(false);
     };
 
@@ -49,24 +43,28 @@ export function InteractiveCodeBlock({ starterCode, output, caption }: Props) {
             </div>
 
             <div style={{ padding: 8, display: 'flex', gap: 10, alignItems: 'center' }}>
-                {!running ? (
-                    <button onClick={handleRun} disabled={!isReady}>
-                        {!isReady ? 'Загрузка...' : 'Запустить (Ctrl+Enter)'}
-                    </button>
-                ) : (
-                    <button onClick={handleStop}>Остановить</button>
+                <button onClick={handleRun} disabled={!isReady || running}>
+                    {!isReady ? 'Загрузка...' : running ? '...' : 'Запустить (Ctrl+Enter)'}
+                </button>
+                {caption && (
+                    <span style={{ fontSize: '0.9em', color: '#666' }}>{caption}</span>
                 )}
-                {caption && <span style={{ fontSize: '0.9em', color: '#666' }}>{caption}</span>}
             </div>
 
-            {result?.error && (
-                <div style={{ color: 'red', padding: 8 }}>
-                    {result.timeout ? 'Превышено время выполнения (5 секунд)' : result.error}
+            {result?.timeout && (
+                <div style={{ color: 'crimson', padding: 8 }}>
+                    Превышено время выполнения
                 </div>
             )}
 
+            {!result?.timeout && result?.error && (
+                <div style={{ color: 'red', padding: 8 }}>{result.error}</div>
+            )}
+
             {output === 'stdout' && result?.stdout && (
-                <pre style={{ padding: 8, background: '#f6f8fa', margin: 0 }}>{result.stdout}</pre>
+                <pre style={{ padding: 8, background: '#f6f8fa', margin: 0 }}>
+                    {result.stdout}
+                </pre>
             )}
 
             {result?.base64 && (
