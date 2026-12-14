@@ -37,6 +37,7 @@ function App() {
     const [completedTasks, setCompletedTasks] = useState<string[]>(() => loadCompletedTasks());
 
     const [code, setCode] = useState(tasks[0].starterCode);
+    const [stdin, setStdin] = useState(tasks[0].stdin ?? '');
     const [output, setOutput] = useState('');
     const [status, setStatus] = useState<Status>('idle');
     const [failures, setFailures] = useState<CheckResult[]>([]);
@@ -95,6 +96,7 @@ function App() {
         const task = tasks[taskIndex];
         const saved = loadTaskCode(task.id);
         setCode(saved ?? task.starterCode);
+        setStdin(task.stdin ?? '');
         setOutput('');
         setStatus('idle');
         setFailures([]);
@@ -111,6 +113,7 @@ function App() {
             code,
             checks: currentTask.checks ?? [],
             validator: currentTask.validator,
+            stdin,
         });
     };
 
@@ -209,6 +212,7 @@ function App() {
                         <div style={{ flex: 1, padding: '1rem', borderBottom: '1px solid #ccc', overflowY: 'auto' }}>
                             <h3>Редактор кода</h3>
                             <button onClick={runCode} disabled={!isReady || isRunning}>{buttonLabel}</button>
+
                             <div style={{ marginTop: '0.5rem', border: '1px solid #ccc', borderRadius: '4px', overflow: 'hidden' }}>
                                 <CodeMirror
                                     value={code}
@@ -220,7 +224,31 @@ function App() {
                                     }}
                                 />
                             </div>
+
+                            <div style={{ marginTop: '0.75rem' }}>
+                                <label style={{ fontSize: '0.9em', color: '#666', display: 'block', marginBottom: '0.25rem' }}>
+                                    Входные данные (stdin, по одной строке на каждый input()):
+                                </label>
+                                <textarea
+                                    value={stdin}
+                                    onChange={(e) => setStdin(e.target.value)}
+                                    rows={3}
+                                    spellCheck={false}
+                                    style={{
+                                        width: '100%',
+                                        fontFamily: 'monospace',
+                                        fontSize: 14,
+                                        padding: '0.5rem',
+                                        boxSizing: 'border-box',
+                                        border: '1px solid #ccc',
+                                        borderRadius: '4px',
+                                        resize: 'vertical',
+                                    }}
+                                    placeholder={'Например:\n2\n3'}
+                                />
+                            </div>
                         </div>
+
                         <div style={{ flex: 1, padding: '1rem', overflowY: 'auto' }}>
                             <h3>Вывод</h3>
                             <pre>{output || 'Здесь появится результат...'}</pre>
