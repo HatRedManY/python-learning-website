@@ -48,6 +48,9 @@ function App() {
     const currentTaskRef = useRef(currentTask);
     useEffect(() => { currentTaskRef.current = currentTask; }, [currentTask]);
 
+    const stdinRef = useRef(stdin);
+    useEffect(() => { stdinRef.current = stdin; }, [stdin]);
+
     const allLessons = [workshopLesson, pillowLesson, pyplotLesson];
 
     useEffect(() => {
@@ -75,6 +78,7 @@ function App() {
                     message.stdout,
                     message.pyResults,
                     message.customVerdict,
+                    stdinRef.current,
                 );
                 const allPassed = results.every((r) => r.passed);
                 setStatus(allPassed ? 'pass' : 'fail');
