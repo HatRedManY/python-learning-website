@@ -10,7 +10,7 @@ type Props = {
 };
 
 export function InteractiveCodeBlock({ starterCode, output, caption }: Props) {
-    const { isReady, run } = usePythonWorker();
+    const { isReady, run, stop } = usePythonWorker();
     const [code, setCode] = useState(starterCode);
     const [result, setResult] = useState<any>(null);
     const [running, setRunning] = useState(false);
@@ -21,6 +21,12 @@ export function InteractiveCodeBlock({ starterCode, output, caption }: Props) {
         setResult(null);
         const res = await run(code, output as any);
         setResult(res);
+        setRunning(false);
+    };
+
+    const handleStop = () => {
+        stop();
+        setResult({ error: 'Выполнение остановлено пользователем' });
         setRunning(false);
     };
 
@@ -43,9 +49,13 @@ export function InteractiveCodeBlock({ starterCode, output, caption }: Props) {
             </div>
 
             <div style={{ padding: 8, display: 'flex', gap: 10, alignItems: 'center' }}>
-                <button onClick={handleRun} disabled={!isReady || running}>
-                    {!isReady ? 'Загрузка...' : running ? '...' : 'Запустить (Ctrl+Enter)'}
-                </button>
+                {!running ? (
+                    <button onClick={handleRun} disabled={!isReady}>
+                        {!isReady ? 'Загрузка...' : 'Запустить (Ctrl+Enter)'}
+                    </button>
+                ) : (
+                    <button onClick={handleStop}>Остановить</button>
+                )}
                 {caption && (
                     <span style={{ fontSize: '0.9em', color: '#666' }}>{caption}</span>
                 )}

@@ -134,18 +134,16 @@ function App() {
         return worker;
     };
 
-    const restartWorker = (timeoutReason?: string) => {
+    const restartWorker = (reason?: string) => {
         clearTimer();
         workerRef.current?.terminate();
         workerRef.current = null;
         setIsRunning(false);
 
-        if (timeoutReason) {
+        if (reason) {
             setStatus('fail');
             setOutput('');
-            setFailures([
-                { type: 'output', passed: false, message: timeoutReason },
-            ]);
+            setFailures([{ type: 'output', passed: false, message: reason }]);
         }
 
         createWorker();
@@ -188,6 +186,10 @@ function App() {
             validator: currentTask.validator,
             stdin,
         });
+    };
+
+    const stopExecution = () => {
+        restartWorker('Выполнение остановлено пользователем');
     };
 
     const nextTask = () => setTaskIndex((i) => (i + 1) % tasks.length);
@@ -317,9 +319,13 @@ function App() {
                             }}
                         >
                             <h3>Редактор кода</h3>
-                            <button onClick={runCode} disabled={!isReady || isRunning}>
-                                {buttonLabel}
-                            </button>
+                            {!isRunning ? (
+                                <button onClick={runCode} disabled={!isReady}>
+                                    {buttonLabel}
+                                </button>
+                            ) : (
+                                <button onClick={stopExecution}>Остановить</button>
+                            )}
 
                             <div
                                 style={{

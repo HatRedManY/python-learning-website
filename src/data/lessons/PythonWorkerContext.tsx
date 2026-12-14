@@ -20,6 +20,7 @@ type InteractiveResult = {
 type Ctx = {
     isReady: boolean;
     run: (code: string, kind: 'stdout' | 'image' | 'plot') => Promise<InteractiveResult>;
+    stop: () => void;
 };
 
 const WorkerContext = createContext<Ctx | null>(null);
@@ -102,8 +103,12 @@ export function PythonWorkerProvider({ children }: { children: ReactNode }) {
         });
     };
 
+    const stop = () => {
+        restartWorker('Выполнение остановлено пользователем');
+    };
+
     return (
-        <WorkerContext.Provider value={{ isReady, run }}>
+        <WorkerContext.Provider value={{ isReady, run, stop }}>
             {children}
         </WorkerContext.Provider>
     );
