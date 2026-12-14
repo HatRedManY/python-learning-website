@@ -2,15 +2,16 @@ type PyodideInstance = {
     runPythonAsync: (code: string) => Promise<unknown>;
     setStdout: (opts: { write: (buffer: Uint8Array) => number }) => void;
     setStderr: (opts: { write: (buffer: Uint8Array) => number }) => void;
+    setStdin: (opts: { stdin?: string }) => void;
     loadPackage: (pkg: string) => Promise<void>;
 };
 
 type Check =
     | { type: 'output'; expectedStdout: string; comparison: 'exact' | 'trim' }
-    | { type: 'ast'; requireNodes?: string[]; forbidNodes?: string[] }
+    | { type: 'ast'; requireNodes?: string[]; forbidNodes?: string[]; forbidLiterals?: unknown[] }
     | { type: 'function'; functionName: string; cases: { args: unknown[]; expected: unknown }[] };
 
-type AstResult = { nodes: string[]; error?: string };
+type AstResult = { nodes: string[]; literals?: unknown[]; error?: string };
 type FunctionResult = { cases: { ok: boolean; value?: unknown; error?: string }[] };
 type CustomVerdict = { passed: boolean; message?: string };
 
@@ -38,7 +39,7 @@ async function initPyodide() {
 const pyodideReadyPromise = initPyodide();
 
 type IncomingMessage =
-    | { type: 'run'; code: string; checks?: Check[]; validator?: string }
+    | { type: 'run'; code: string; checks?: Check[]; validator?: string; stdin?: string }
     | { type: 'run-interactive'; requestId: number; code: string; kind: 'stdout' | 'image' | 'plot' };
 
 function toB64(s: string): string {
@@ -63,9 +64,10 @@ for _i, _c in enumerate(_checks):
         try:
             _tree = ast.parse(_code)
             _nodes = sorted({type(_n).__name__ for _n in ast.walk(_tree)})
-            _ast[_i] = {"nodes": _nodes}
+            _literals = [_n.value for _n in ast.walk(_tree) if isinstance(_n, ast.Constant)]
+            _ast[_i] = {"nodes": _nodes, "literals": _literals}
         except SyntaxError as _e:
-            _ast[_i] = {"nodes": [], "error": str(_e)}
+            _ast[_i] = {"nodes": [], "literals": [], "error": str(_e)}
     elif _c["type"] == "function":
         _cases = []
         for _case in _c["cases"]:
@@ -160,6 +162,7 @@ self.onmessage = async (event: MessageEvent<IncomingMessage>) => {
             let stderr = '';
             pyodide.setStdout({ write: (buffer) => { stdout += decoder.decode(buffer); return buffer.length; } });
             pyodide.setStderr({ write: (buffer) => { stderr += decoder.decode(buffer); return buffer.length; } });
+            pyodide.setStdin({ stdin: '' });
 
             try {
                 await pyodide.runPythonAsync(code);
@@ -195,6 +198,7 @@ json.dumps(_r)
             self.postMessage({ type: 'result', requestId, result: { kind: 'image', ...parsed } });
             return;
         }
+
         if (kind === 'plot') {
             await pyodide.loadPackage('matplotlib');
             const payloadB64 = toB64(code);
@@ -227,7 +231,9 @@ json.dumps(_r)
     }
 
     if (data.type === 'run') {
-        const { code, checks = [], validator } = data;
+        const { code, checks = [], validator, stdin = '' } = data;
+
+        pyodide.setStdin({ stdin });
 
         if (validator) {
             try {
