@@ -6,6 +6,7 @@ import { tasks } from './data/tasks';
 import { checkTask, type CheckResult, type PythonCheckResults } from './lib/checkTask';
 import type { CustomVerdict } from './types';
 import { LessonView } from './components/LessonView';
+import { loadCompletedTasks, markTaskCompleted } from './lib/progress';
 
 import { workshopLesson } from './data/lessons/workshop';
 import { pillowLesson, pyplotLesson } from './data/lessons/media';
@@ -28,11 +29,12 @@ type Mode = 'tasks' | 'lessons';
 
 function App() {
     const workerRef = useRef<Worker | null>(null);
-    const timeoutRef = useRef<number | null>(null);
 
     const [mode, setMode] = useState<Mode>('tasks');
     const [taskIndex, setTaskIndex] = useState(0);
     const [lessonIndex, setLessonIndex] = useState(0);
+
+    const [completedTasks, setCompletedTasks] = useState<string[]>(() => loadCompletedTasks());
 
     const [code, setCode] = useState(tasks[0].starterCode);
     const [output, setOutput] = useState('');
@@ -47,27 +49,16 @@ function App() {
 
     const allLessons = [workshopLesson, pillowLesson, pyplotLesson];
 
-    const createWorker = () => {
+    useEffect(() => {
         const worker = new Worker(new URL('./python.worker.ts', import.meta.url), { type: 'module' });
-        setIsReady(false);
 
         worker.onmessage = (event: MessageEvent<WorkerMessage>) => {
             const message = event.data;
 
-            if (message.type === 'ready') {
-                setIsReady(true);
-                return;
-            }
-            if (message.type === 'error') {
-                setIsRunning(false);
-                setOutput(`Ошибка Pyodide: ${message.message}`);
-                return;
-            }
+            if (message.type === 'ready') { setIsReady(true); return; }
+            if (message.type === 'error') { setIsRunning(false); setOutput(`Ошибка Pyodide: ${message.message}`); return; }
+
             if (message.type === 'result') {
-                if (timeoutRef.current != null) {
-                    window.clearTimeout(timeoutRef.current);
-                    timeoutRef.current = null;
-                }
                 setIsRunning(false);
                 setOutput(message.stdout || '(нет вывода)');
 
@@ -87,25 +78,17 @@ function App() {
                 const allPassed = results.every((r) => r.passed);
                 setStatus(allPassed ? 'pass' : 'fail');
                 setFailures(results.filter((r) => !r.passed));
+
+                if (allPassed) {
+                    setCompletedTasks(markTaskCompleted(task.id));
+                }
             }
         };
 
-        worker.onerror = (err) => {
-            setIsRunning(false);
-            setOutput(`Ошибка воркера: ${err.message}`);
-        };
-
+        worker.onerror = (err) => { setIsRunning(false); setOutput(`Ошибка воркера: ${err.message}`); };
         workerRef.current = worker;
-        return worker;
-    };
 
-    useEffect(() => {
-        createWorker();
-        return () => {
-            if (timeoutRef.current != null) window.clearTimeout(timeoutRef.current);
-            workerRef.current?.terminate();
-            workerRef.current = null;
-        };
+        return () => { worker.terminate(); workerRef.current = null; };
     }, []);
 
     useEffect(() => {
@@ -115,29 +98,12 @@ function App() {
         setFailures([]);
     }, [taskIndex]);
 
-    const stopExecution = () => {
-        if (timeoutRef.current != null) {
-            window.clearTimeout(timeoutRef.current);
-            timeoutRef.current = null;
-        }
-        workerRef.current?.terminate();
-        workerRef.current = null;
-        setIsRunning(false);
-        setStatus('fail');
-        setOutput('Выполнение остановлено');
-        setFailures([{ type: 'output', passed: false, message: 'Выполнение остановлено' }]);
-        createWorker();
-    };
-
     const runCode = () => {
         if (!workerRef.current || !isReady || isRunning) return;
         setIsRunning(true);
         setOutput('Выполнение...');
         setStatus('idle');
         setFailures([]);
-        timeoutRef.current = window.setTimeout(() => {
-            stopExecution();
-        }, 5000);
         workerRef.current.postMessage({
             type: 'run',
             code,
@@ -214,11 +180,7 @@ function App() {
                     <>
                         <div style={{ flex: 1, padding: '1rem', borderBottom: '1px solid #ccc', overflowY: 'auto' }}>
                             <h3>Редактор кода</h3>
-                            {!isRunning ? (
-                                <button onClick={runCode} disabled={!isReady}>{buttonLabel}</button>
-                            ) : (
-                                <button onClick={stopExecution}>Остановить</button>
-                            )}
+                            <button onClick={runCode} disabled={!isReady || isRunning}>{buttonLabel}</button>
                             <div style={{ marginTop: '0.5rem', border: '1px solid #ccc', borderRadius: '4px', overflow: 'hidden' }}>
                                 <CodeMirror
                                     value={code}
