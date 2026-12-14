@@ -144,10 +144,36 @@ function App() {
                         <h2>Задание {taskIndex + 1} из {tasks.length}</h2>
                         <h3>{currentTask.title}</h3>
                         <p>{currentTask.description}</p>
+
                         <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem' }}>
                             <button onClick={prevTask} disabled={tasks.length < 2}>Назад</button>
                             <button onClick={nextTask} disabled={tasks.length < 2}>Следующее</button>
                         </div>
+
+                        <ul style={{ listStyle: 'none', padding: 0, marginTop: '1rem' }}>
+                            {tasks.map((task, i) => {
+                                const done = completedTasks.includes(task.id);
+                                return (
+                                    <li key={task.id} style={{ marginBottom: '0.25rem' }}>
+                                        <button
+                                            onClick={() => setTaskIndex(i)}
+                                            style={{
+                                                width: '100%',
+                                                textAlign: 'left',
+                                                padding: '0.35rem 0.5rem',
+                                                cursor: 'pointer',
+                                                border: '1px solid #ccc',
+                                                borderRadius: '4px',
+                                                background: i === taskIndex ? '#e0e0e0' : 'transparent',
+                                                fontWeight: i === taskIndex ? 'bold' : 'normal',
+                                            }}
+                                        >
+                                            {done ? '✅' : '⬜'} {task.title}
+                                        </button>
+                                    </li>
+                                );
+                            })}
+                        </ul>
                     </>
                 ) : (
                     <>
