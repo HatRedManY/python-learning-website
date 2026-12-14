@@ -12,6 +12,7 @@ import {
     markTaskCompleted,
     saveTaskCode,
 } from './lib/progress';
+import { addRunToHistory, loadHistory } from './lib/history';
 
 import { workshopLesson } from './data/lessons/workshop';
 import { pillowLesson, pyplotLesson } from './data/lessons/media';
@@ -43,6 +44,7 @@ function App() {
     const [completedTasks, setCompletedTasks] = useState<string[]>(() =>
         loadCompletedTasks(),
     );
+    const [history, setHistory] = useState(() => loadHistory());
 
     const [code, setCode] = useState(tasks[0].starterCode);
     const [stdin, setStdin] = useState(tasks[0].stdin ?? '');
@@ -57,6 +59,11 @@ function App() {
     useEffect(() => {
         currentTaskRef.current = currentTask;
     }, [currentTask]);
+
+    const codeRef = useRef(code);
+    useEffect(() => {
+        codeRef.current = code;
+    }, [code]);
 
     const stdinRef = useRef(stdin);
     useEffect(() => {
@@ -103,6 +110,16 @@ function App() {
                     setFailures([
                         { type: 'output', passed: false, message: message.error },
                     ]);
+                    setHistory(
+                        addRunToHistory({
+                            code: codeRef.current,
+                            stdout: message.stdout ?? '',
+                            stderr: message.stderr ?? '',
+                            error: message.error,
+                            passed: false,
+                            taskId: currentTaskRef.current.id,
+                        }),
+                    );
                     return;
                 }
 
@@ -121,6 +138,16 @@ function App() {
                 if (allPassed) {
                     setCompletedTasks(markTaskCompleted(task.id));
                 }
+
+                setHistory(
+                    addRunToHistory({
+                        code: codeRef.current,
+                        stdout: message.stdout ?? '',
+                        stderr: message.stderr ?? '',
+                        passed: allPassed,
+                        taskId: task.id,
+                    }),
+                );
             }
         };
 
@@ -144,6 +171,16 @@ function App() {
             setStatus('fail');
             setOutput('');
             setFailures([{ type: 'output', passed: false, message: reason }]);
+            setHistory(
+                addRunToHistory({
+                    code: codeRef.current,
+                    stdout: '',
+                    stderr: '',
+                    error: reason,
+                    passed: false,
+                    taskId: currentTaskRef.current.id,
+                }),
+            );
         }
 
         createWorker();
