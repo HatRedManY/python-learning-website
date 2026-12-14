@@ -28,9 +28,9 @@ type Mode = 'tasks' | 'lessons';
 
 function App() {
     const workerRef = useRef<Worker | null>(null);
+    const timeoutRef = useRef<number | null>(null);
 
     const [mode, setMode] = useState<Mode>('tasks');
-
     const [taskIndex, setTaskIndex] = useState(0);
     const [lessonIndex, setLessonIndex] = useState(0);
 
@@ -47,16 +47,27 @@ function App() {
 
     const allLessons = [workshopLesson, pillowLesson, pyplotLesson];
 
-    useEffect(() => {
+    const createWorker = () => {
         const worker = new Worker(new URL('./python.worker.ts', import.meta.url), { type: 'module' });
+        setIsReady(false);
 
         worker.onmessage = (event: MessageEvent<WorkerMessage>) => {
             const message = event.data;
 
-            if (message.type === 'ready') { setIsReady(true); return; }
-            if (message.type === 'error') { setIsRunning(false); setOutput(`Ошибка Pyodide: ${message.message}`); return; }
-
+            if (message.type === 'ready') {
+                setIsReady(true);
+                return;
+            }
+            if (message.type === 'error') {
+                setIsRunning(false);
+                setOutput(`Ошибка Pyodide: ${message.message}`);
+                return;
+            }
             if (message.type === 'result') {
+                if (timeoutRef.current != null) {
+                    window.clearTimeout(timeoutRef.current);
+                    timeoutRef.current = null;
+                }
                 setIsRunning(false);
                 setOutput(message.stdout || '(нет вывода)');
 
@@ -79,10 +90,22 @@ function App() {
             }
         };
 
-        worker.onerror = (err) => { setIsRunning(false); setOutput(`Ошибка воркера: ${err.message}`); };
-        workerRef.current = worker;
+        worker.onerror = (err) => {
+            setIsRunning(false);
+            setOutput(`Ошибка воркера: ${err.message}`);
+        };
 
-        return () => { worker.terminate(); workerRef.current = null; };
+        workerRef.current = worker;
+        return worker;
+    };
+
+    useEffect(() => {
+        createWorker();
+        return () => {
+            if (timeoutRef.current != null) window.clearTimeout(timeoutRef.current);
+            workerRef.current?.terminate();
+            workerRef.current = null;
+        };
     }, []);
 
     useEffect(() => {
@@ -92,12 +115,29 @@ function App() {
         setFailures([]);
     }, [taskIndex]);
 
+    const stopExecution = () => {
+        if (timeoutRef.current != null) {
+            window.clearTimeout(timeoutRef.current);
+            timeoutRef.current = null;
+        }
+        workerRef.current?.terminate();
+        workerRef.current = null;
+        setIsRunning(false);
+        setStatus('fail');
+        setOutput('Выполнение остановлено');
+        setFailures([{ type: 'output', passed: false, message: 'Выполнение остановлено' }]);
+        createWorker();
+    };
+
     const runCode = () => {
         if (!workerRef.current || !isReady || isRunning) return;
         setIsRunning(true);
         setOutput('Выполнение...');
         setStatus('idle');
         setFailures([]);
+        timeoutRef.current = window.setTimeout(() => {
+            stopExecution();
+        }, 5000);
         workerRef.current.postMessage({
             type: 'run',
             code,
@@ -174,7 +214,11 @@ function App() {
                     <>
                         <div style={{ flex: 1, padding: '1rem', borderBottom: '1px solid #ccc', overflowY: 'auto' }}>
                             <h3>Редактор кода</h3>
-                            <button onClick={runCode} disabled={!isReady || isRunning}>{buttonLabel}</button>
+                            {!isRunning ? (
+                                <button onClick={runCode} disabled={!isReady}>{buttonLabel}</button>
+                            ) : (
+                                <button onClick={stopExecution}>Остановить</button>
+                            )}
                             <div style={{ marginTop: '0.5rem', border: '1px solid #ccc', borderRadius: '4px', overflow: 'hidden' }}>
                                 <CodeMirror
                                     value={code}
