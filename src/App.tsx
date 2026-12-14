@@ -17,6 +17,7 @@ import {
     addRunToHistory,
     clearHistory,
     loadHistory,
+    type RunRecord,
 } from './lib/history';
 
 import { workshopLesson } from './data/lessons/workshop';
@@ -234,6 +235,28 @@ function App() {
         restartWorker('Выполнение остановлено пользователем');
     };
 
+    const restoreFromHistory = (rec: RunRecord) => {
+        const idx = rec.taskId
+            ? tasks.findIndex((t) => t.id === rec.taskId)
+            : -1;
+
+        if (idx !== -1 && idx !== taskIndex) {
+            saveTaskCode(rec.taskId!, rec.code);
+            setTaskIndex(idx);
+            return;
+        }
+
+        setCode(rec.code);
+        saveTaskCode(currentTask.id, rec.code);
+        setOutput(rec.stdout || rec.error || '(нет вывода)');
+        setStatus(rec.passed ? 'pass' : 'fail');
+        setFailures(
+            rec.passed
+                ? []
+                : [{ type: 'output', passed: false, message: rec.error ?? 'Запуск из истории' }],
+        );
+    };
+
     const nextTask = () => setTaskIndex((i) => (i + 1) % tasks.length);
     const prevTask = () =>
         setTaskIndex((i) => (i - 1 + tasks.length) % tasks.length);
@@ -439,6 +462,7 @@ function App() {
                             <HistoryPanel
                                 records={history}
                                 onClear={() => setHistory(clearHistory())}
+                                onRestore={restoreFromHistory}
                             />
                         </div>
                     </>
