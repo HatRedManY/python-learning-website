@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import CodeMirror from '@uiw/react-codemirror';
+import { python } from '@codemirror/lang-python';
 import './App.css';
 import { tasks } from './data/tasks';
 import { checkTask, type CheckResult, type PythonCheckResults } from './lib/checkTask';
@@ -111,10 +113,7 @@ function App() {
 
     return (
         <div style={{ display: 'flex', height: '100vh' }}>
-            {/* ЛЕВАЯ ПАНЕЛЬ (Сайдбар) */}
             <div style={{ width: '30%', borderRight: '1px solid #ccc', padding: '1rem', boxSizing: 'border-box', overflowY: 'auto' }}>
-
-                {/* Кнопки переключения режимов */}
                 <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
                     <button
                         onClick={() => setMode('tasks')}
@@ -132,7 +131,6 @@ function App() {
                     </button>
                 </div>
 
-                {/* Рендер левой панели в зависимости от режима */}
                 {mode === 'tasks' ? (
                     <>
                         <h2>Задание {taskIndex + 1} из {tasks.length}</h2>
@@ -171,22 +169,20 @@ function App() {
                 )}
             </div>
 
-            {/* ПРАВАЯ ПАНЕЛЬ (Контент) */}
             <div style={{ width: '70%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-
                 {mode === 'tasks' ? (
-                    // РЕЖИМ ЗАДАНИЙ
                     <>
                         <div style={{ flex: 1, padding: '1rem', borderBottom: '1px solid #ccc', overflowY: 'auto' }}>
                             <h3>Редактор кода</h3>
                             <button onClick={runCode} disabled={!isReady || isRunning}>{buttonLabel}</button>
-                            <textarea
-                                value={code}
-                                onChange={(e) => setCode(e.target.value)}
-                                spellCheck={false}
-                                style={{ width: '100%', height: '200px', fontFamily: 'monospace', marginTop: '0.5rem', boxSizing: 'border-box' }}
-                                placeholder="Ваш код на Python..."
-                            />
+                            <div style={{ marginTop: '0.5rem', border: '1px solid #ccc', borderRadius: '4px', overflow: 'hidden' }}>
+                                <CodeMirror
+                                    value={code}
+                                    height="200px"
+                                    extensions={[python()]}
+                                    onChange={(value) => setCode(value)}
+                                />
+                            </div>
                         </div>
                         <div style={{ flex: 1, padding: '1rem', overflowY: 'auto' }}>
                             <h3>Вывод</h3>
@@ -203,7 +199,6 @@ function App() {
                         </div>
                     </>
                 ) : (
-                    // РЕЖИМ УРОКОВ
                     <LessonView lesson={allLessons[lessonIndex]} />
                 )}
             </div>
