@@ -8,9 +8,11 @@ import type { CustomVerdict } from './types';
 import { LessonView } from './components/LessonView';
 import { HistoryPanel } from './components/HistoryPanel';
 import {
+    loadAllTaskCode,
     loadCompletedTasks,
     loadTaskCode,
     markTaskCompleted,
+    saveCompletedTasks,
     saveTaskCode,
 } from './lib/progress';
 import {
@@ -19,6 +21,7 @@ import {
     loadHistory,
     type RunRecord,
 } from './lib/history';
+import { fetchRemoteProgress, pushRemoteProgress } from './lib/syncApi';
 
 import { workshopLesson } from './data/lessons/workshop';
 import { pillowLesson, pyplotLesson } from './data/lessons/media';
@@ -75,6 +78,8 @@ function App() {
     useEffect(() => {
         stdinRef.current = stdin;
     }, [stdin]);
+
+    const hydratedRef = useRef(false);
 
     const allLessons = [workshopLesson, pillowLesson, pyplotLesson];
 
@@ -200,6 +205,43 @@ function App() {
             workerRef.current = null;
         };
     }, []);
+
+    useEffect(() => {
+        let cancelled = false;
+        (async () => {
+            const remote = await fetchRemoteProgress();
+            if (cancelled) return;
+            if (remote) {
+                if (Array.isArray(remote.completedTasks) && remote.completedTasks.length > 0) {
+                    const merged = Array.from(
+                        new Set([...loadCompletedTasks(), ...remote.completedTasks]),
+                    );
+                    saveCompletedTasks(merged);
+                    setCompletedTasks(merged);
+                }
+                if (remote.taskCode && typeof remote.taskCode === 'object') {
+                    for (const [id, c] of Object.entries(remote.taskCode)) {
+                        if (typeof c === 'string') saveTaskCode(id, c);
+                    }
+                }
+            }
+            hydratedRef.current = true;
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+    useEffect(() => {
+        if (!hydratedRef.current) return;
+        const timer = window.setTimeout(() => {
+            void pushRemoteProgress({
+                completedTasks,
+                taskCode: loadAllTaskCode(),
+            });
+        }, 1000);
+        return () => window.clearTimeout(timer);
+    }, [completedTasks, code]);
 
     useEffect(() => {
         const task = tasks[taskIndex];

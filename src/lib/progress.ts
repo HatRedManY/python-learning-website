@@ -72,3 +72,23 @@ export function saveTaskCode(taskId: string, code: string): void {
         // игнорируем ошибки хранилища
     }
 }
+
+export function loadAllTaskCode(): Record<string, string> {
+    const storage = getStorage();
+    if (!storage) return {};
+    try {
+        const raw = storage.getItem(CODE_KEY);
+        if (!raw) return {};
+        const parsed: unknown = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            const out: Record<string, string> = {};
+            for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+                if (typeof value === 'string') out[key] = value;
+            }
+            return out;
+        }
+        return {};
+    } catch {
+        return {};
+    }
+}
