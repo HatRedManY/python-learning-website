@@ -270,6 +270,7 @@ function App() {
             checks: currentTask.checks ?? [],
             validator: currentTask.validator,
             stdin,
+            packages: currentTask.packages ?? [],
         });
     };
 
