@@ -42,7 +42,7 @@ async function initPyodide() {
 const pyodideReadyPromise = initPyodide();
 
 type IncomingMessage =
-    | { type: 'run'; code: string; checks?: Check[]; validator?: string; stdin?: string }
+    | { type: 'run'; code: string; checks?: Check[]; validator?: string; stdin?: string; packages?: string[] }
     | { type: 'run-interactive'; requestId: number; code: string; kind: 'stdout' | 'image' | 'plot' };
 
 function toB64(s: string): string {
@@ -308,7 +308,20 @@ json.dumps(_r)
     }
 
     if (data.type === 'run') {
-        const { code, checks = [], validator, stdin = '' } = data;
+        const { code, checks = [], validator, stdin = '', packages = [] } = data;
+
+        for (const pkg of packages) {
+            await pyodide.loadPackage(pkg);
+        }
+
+        if (packages.includes('pillow')) {
+            await pyodide.runPythonAsync(`
+import os
+from PIL import Image
+if not os.path.exists('/tmp/input.png'):
+    Image.new('RGB', (120, 80), 'blue').save('/tmp/input.png')
+`);
+        }
 
         setupStdin(stdin);
 
