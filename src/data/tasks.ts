@@ -52,6 +52,7 @@ export const tasks: Task[] = [
         description: 'Откройте изображение /tmp/input.png с помощью Pillow и выведите в консоль его размер (ширину и высоту).',
         starterCode: 'from PIL import Image\n\n# Откройте изображение\nimg = Image.open("/tmp/input.png")\n# Выведите размер\nprint(img.size)',
         packages: ['pillow'],
+        sampleImage: '/samples/input.png',
         validator: pillowSizeValidator,
     },
     {
@@ -60,6 +61,7 @@ export const tasks: Task[] = [
         description: 'Откройте /tmp/input.png, отразите его слева направо и сохраните результат в /tmp/result.png.',
         starterCode: 'from PIL import Image, ImageOps\n\nimg = Image.open("/tmp/input.png")\n# Отразите изображение\nresult = ImageOps.mirror(img)\nresult.save("/tmp/result.png")',
         packages: ['pillow'],
+        sampleImage: '/samples/input.png',
         validator: pillowMirrorValidator,
     },
     {
@@ -68,6 +70,7 @@ export const tasks: Task[] = [
         description: 'Откройте /tmp/input.png, сделайте негатив изображения и сохраните результат в /tmp/result.png.',
         starterCode: 'from PIL import Image, ImageOps\n\nimg = Image.open("/tmp/input.png")\n# Сделайте негатив\nresult = ImageOps.invert(img.convert("RGB"))\nresult.save("/tmp/result.png")',
         packages: ['pillow'],
+        sampleImage: '/samples/input.png',
         validator: pillowInvertValidator,
     },
     {
