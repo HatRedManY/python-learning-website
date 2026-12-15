@@ -4,6 +4,7 @@ import defineAddValidator from './validators/define-add.py?raw';
 import pillowSizeValidator from './validators/pillow-size.py?raw';
 import pillowMirrorValidator from './validators/pillow-mirror.py?raw';
 import pillowInvertValidator from './validators/pillow-invert.py?raw';
+import numpyReshapeValidator from './validators/numpy-reshape.py?raw';
 
 export const tasks: Task[] = [
     {
@@ -66,5 +67,13 @@ export const tasks: Task[] = [
         starterCode: 'from PIL import Image, ImageOps\n\nimg = Image.open("/tmp/input.png")\n# Сделайте негатив\nresult = ImageOps.invert(img.convert("RGB"))\nresult.save("/tmp/result.png")',
         packages: ['pillow'],
         validator: pillowInvertValidator,
+    },
+    {
+        id: 'numpy-reshape',
+        title: 'Массив 10x10',
+        description: 'Создайте массив из 100 случайных чисел с помощью numpy, преобразуйте его форму в 10x10 и выведите.',
+        starterCode: 'import numpy as np\n\n# Создайте массив и преобразуйте форму\nA = np.random.randint(1, 100, 100).reshape(10, 10)\nprint(A)',
+        packages: ['numpy'],
+        validator: numpyReshapeValidator,
     },
 ];
