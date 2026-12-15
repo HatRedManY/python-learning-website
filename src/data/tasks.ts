@@ -2,6 +2,7 @@ import type { Task } from '../types';
 import sumLoopValidator from './validators/sum-loop.py?raw';
 import defineAddValidator from './validators/define-add.py?raw';
 import pillowSizeValidator from './validators/pillow-size.py?raw';
+import pillowMirrorValidator from './validators/pillow-mirror.py?raw';
 
 export const tasks: Task[] = [
     {
@@ -48,5 +49,13 @@ export const tasks: Task[] = [
         starterCode: 'from PIL import Image\n\n# Откройте изображение\nimg = Image.open("/tmp/input.png")\n# Выведите размер\nprint(img.size)',
         packages: ['pillow'],
         validator: pillowSizeValidator,
+    },
+    {
+        id: 'pillow-mirror',
+        title: 'Отражение изображения',
+        description: 'Откройте /tmp/input.png, отразите его слева направо и сохраните результат в /tmp/result.png.',
+        starterCode: 'from PIL import Image, ImageOps\n\nimg = Image.open("/tmp/input.png")\n# Отразите изображение\nresult = ImageOps.mirror(img)\nresult.save("/tmp/result.png")',
+        packages: ['pillow'],
+        validator: pillowMirrorValidator,
     },
 ];
