@@ -5,6 +5,7 @@ import pillowSizeValidator from './validators/pillow-size.py?raw';
 import pillowMirrorValidator from './validators/pillow-mirror.py?raw';
 import pillowInvertValidator from './validators/pillow-invert.py?raw';
 import numpyReshapeValidator from './validators/numpy-reshape.py?raw';
+import numpyOpsValidator from './validators/numpy-operations.py?raw';
 
 export const tasks: Task[] = [
     {
@@ -75,5 +76,13 @@ export const tasks: Task[] = [
         starterCode: 'import numpy as np\n\n# Создайте массив и преобразуйте форму\nA = np.random.randint(1, 100, 100).reshape(10, 10)\nprint(A)',
         packages: ['numpy'],
         validator: numpyReshapeValidator,
+    },
+    {
+        id: 'numpy-operations',
+        title: 'Операции с массивами',
+        description: 'Создайте два двумерных массива A и B, заполните случайными числами от 1 до 100. Выведите A+B, A-B, A**2, A-100.',
+        starterCode: 'import numpy as np\n\n# Создайте массивы A и B\nA = np.random.randint(1, 101, (5, 5))\nB = np.random.randint(1, 101, (5, 5))\n# Выведите результаты\nprint(A + B)\nprint(A - B)\nprint(A ** 2)\nprint(A - 100)',
+        packages: ['numpy'],
+        validator: numpyOpsValidator,
     },
 ];
