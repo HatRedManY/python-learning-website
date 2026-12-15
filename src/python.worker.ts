@@ -363,6 +363,12 @@ import os
 from PIL import Image
 if not os.path.exists('/tmp/input.png'):
     Image.new('RGB', (120, 80), 'blue').save('/tmp/input.png')
+def _patched_show(self, title=None):
+    n = 1
+    while os.path.exists(f'/tmp/showed_{n}.png'):
+        n += 1
+    self.save(f'/tmp/showed_{n}.png')
+Image.Image.show = _patched_show
 `);
         }
 
