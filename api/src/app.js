@@ -17,6 +17,13 @@ export function createApp({ dataDir }) {
     }
   }
 
+  async function writeProgress(data) {
+    await fs.mkdir(dataDir, { recursive: true });
+    const tmp = `${dataFile}.tmp`;
+    await fs.writeFile(tmp, JSON.stringify(data, null, 2), 'utf-8');
+    await fs.rename(tmp, dataFile);
+  }
+
   app.get('/health', (_req, res) => {
     res.json({ ok: true });
   });
@@ -25,6 +32,18 @@ export function createApp({ dataDir }) {
     try {
       const data = await readProgress();
       res.json(data);
+    } catch (err) {
+      res.status(500).json({ error: String(err) });
+    }
+  });
+
+  app.put('/api/progress', async (req, res) => {
+    try {
+      if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+        return res.status(400).json({ error: 'Expected JSON object' });
+      }
+      await writeProgress(req.body);
+      res.json({ ok: true });
     } catch (err) {
       res.status(500).json({ error: String(err) });
     }
