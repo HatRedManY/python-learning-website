@@ -6,6 +6,7 @@ import pillowMirrorValidator from './validators/pillow-mirror.py?raw';
 import pillowInvertValidator from './validators/pillow-invert.py?raw';
 import numpyReshapeValidator from './validators/numpy-reshape.py?raw';
 import numpyOpsValidator from './validators/numpy-operations.py?raw';
+import numpyTransformValidator from './validators/numpy-transform.py?raw';
 
 export const tasks: Task[] = [
     {
@@ -84,5 +85,13 @@ export const tasks: Task[] = [
         starterCode: 'import numpy as np\n\n# Создайте массивы A и B\nA = np.random.randint(1, 101, (5, 5))\nB = np.random.randint(1, 101, (5, 5))\n# Выведите результаты\nprint(A + B)\nprint(A - B)\nprint(A ** 2)\nprint(A - 100)',
         packages: ['numpy'],
         validator: numpyOpsValidator,
+    },
+    {
+        id: 'numpy-transform',
+        title: 'Преобразования массива',
+        description: 'Создайте двумерный массив A из 100 случайных чисел. Выполните транспонирование, сортировку по строкам и по столбцам, используя методы numpy.',
+        starterCode: 'import numpy as np\n\nA = np.random.randint(1, 100, (10, 10))\n# Транспонирование\nprint(A.T)\n# Сортировка по строкам\nprint(np.sort(A, axis=1))\n# Сортировка по столбцам\nprint(np.sort(A, axis=0))',
+        packages: ['numpy'],
+        validator: numpyTransformValidator,
     },
 ];
