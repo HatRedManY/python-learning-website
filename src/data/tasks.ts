@@ -1,6 +1,7 @@
 import type { Task } from '../types';
 import sumLoopValidator from './validators/sum-loop.py?raw';
 import defineAddValidator from './validators/define-add.py?raw';
+import pillowSizeValidator from './validators/pillow-size.py?raw';
 
 export const tasks: Task[] = [
     {
@@ -39,5 +40,13 @@ export const tasks: Task[] = [
         starterCode: 'name = input()\nprint(f"Привет, {name}!")',
         stdin: 'Аня\n',
         checks: [{ type: 'output', expectedStdout: '{*}Привет, {stdin:0}!', comparison: 'trim' }],
+    },
+    {
+        id: 'pillow-size',
+        title: 'Размер изображения',
+        description: 'Откройте изображение /tmp/input.png с помощью Pillow и выведите в консоль его размер (ширину и высоту).',
+        starterCode: 'from PIL import Image\n\n# Откройте изображение\nimg = Image.open("/tmp/input.png")\n# Выведите размер\nprint(img.size)',
+        packages: ['pillow'],
+        validator: pillowSizeValidator,
     },
 ];
