@@ -15,6 +15,7 @@ import pyplotLineValidator from './validators/pyplot-line.py?raw';
 import pyplotBarValidator from './validators/pyplot-bar.py?raw';
 import pyplotScatterValidator from './validators/pyplot-scatter.py?raw';
 import pyplotSubplotsValidator from './validators/pyplot-subplots.py?raw';
+import fileWriteNValidator from './validators/file-write-n.py?raw';
 
 export const tasks: Task[] = [
     {
@@ -314,5 +315,19 @@ axes[1].set_title("cos(x)")
 `,
         packages: ['matplotlib'],
         validator: pyplotSubplotsValidator,
+    },
+    {
+        id: 'file-write-n',
+        title: 'Записать в файл строку N раз',
+        description:
+            'Считайте строку и число N, затем запишите строку N раз в файл text_file.txt в режиме добавления.',
+        starterCode: `string = input('Введите строку: ') + '\\n'
+number = int(input('Введите число: '))
+with open('text_file.txt', 'a') as file:
+    for i in range(number):
+        file.write(string)`,
+        stdin: 'Привет\n3\n',
+        sampleFiles: { 'text_file.txt': '' },
+        validator: fileWriteNValidator,
     },
 ];
