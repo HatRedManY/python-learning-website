@@ -17,6 +17,7 @@ import pyplotScatterValidator from './validators/pyplot-scatter.py?raw';
 import pyplotSubplotsValidator from './validators/pyplot-subplots.py?raw';
 import fileWriteNValidator from './validators/file-write-n.py?raw';
 import fileContainsValidator from './validators/file-contains.py?raw';
+import fileTransformWordsValidator from './validators/file-transform-words.py?raw';
 
 export const tasks: Task[] = [
     {
@@ -345,5 +346,34 @@ with open('text_file.txt', 'r') as file:
         stdin: 'python\n',
         sampleFiles: { 'text_file.txt': 'hello world\npython\n' },
         validator: fileContainsValidator,
+    },
+    {
+        id: 'file-transform-words',
+        title: 'Изменение текста в файле',
+        description:
+            'Прочитайте text_file2.txt, преобразуйте каждое слово (первый и последний символы остаются на месте, внутренние символы переставляются зеркально) и запишите результат в text_file3.txt вместе с разделителями.',
+        starterCode: `print('Изменение текста')
+word = ''
+new_word = ''
+with open('text_file2.txt', 'r') as orig_file:
+    with open('text_file3.txt', 'w') as new_file:
+        for symbol_file in orig_file.read():
+            if symbol_file.isalpha():
+                word += symbol_file
+            else:
+                left_char_index = 0
+                right_char_index = len(word) - 1
+                for symbol_word in range(len(word)):
+                    if left_char_index == 0 or left_char_index == len(word) - 1:
+                        new_word += word[left_char_index]
+                    else:
+                        new_word += word[right_char_index]
+                    left_char_index += 1
+                    right_char_index -= 1
+                new_file.write(new_word + symbol_file)
+                new_word = ''
+                word = ''`,
+        sampleFiles: { 'text_file2.txt': 'hello, world! python\n' },
+        validator: fileTransformWordsValidator,
     },
 ];
