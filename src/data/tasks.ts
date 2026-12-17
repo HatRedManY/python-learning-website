@@ -296,7 +296,7 @@ plt.grid(True)
     },
     {
         id: 'pyplot-subplots',
-        title: 'Два графика на одном рисунке (Pyplot)',
+        title: 'Два графика на одном рисунке',
         description:
             'Создайте один рисунок с двумя областями (например, plt.subplots(1, 2)): слева постройте график sin(x), справа — cos(x) на отрезке от 0 до 6.28.',
         starterCode: `import math

@@ -34,6 +34,7 @@ export type Task = {
     stdin?: string;
     packages?: string[];
     sampleImage?: string;
+    sampleFiles?: Record<string, string>;
 };
 
 export type LessonBlock =
