@@ -12,6 +12,7 @@ import numberTransformValidator from './validators/number-transform.py?raw';
 import stringPunctuationValidator from './validators/string-punctuation.py?raw';
 import matrixSumSquaresValidator from './validators/matrix-sum-squares.py?raw';
 import pyplotLineValidator from './validators/pyplot-line.py?raw';
+import pyplotBarValidator from './validators/pyplot-bar.py?raw';
 
 export const tasks: Task[] = [
     {
@@ -251,5 +252,24 @@ plt.grid(True)
 `,
         packages: ['matplotlib'],
         validator: pyplotLineValidator,
+    },
+    {
+        id: 'pyplot-bar',
+        title: 'Столбчатая диаграмма (Pyplot)',
+        description:
+            'Постройте столбчатую диаграмму продаж по месяцам (Янв, Фев, Мар, Апр, Май) с помощью plt.bar(). Добавьте заголовок и подписи осей.',
+        starterCode: `import matplotlib.pyplot as plt
+
+months = ['Янв', 'Фев', 'Мар', 'Апр', 'Май']
+sales = [120, 150, 170, 140, 200]
+
+# Постройте столбчатую диаграмму
+plt.bar(months, sales)
+plt.title("Продажи по месяцам")
+plt.xlabel("Месяц")
+plt.ylabel("Продажи")
+`,
+        packages: ['matplotlib'],
+        validator: pyplotBarValidator,
     },
 ];
