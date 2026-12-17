@@ -184,8 +184,8 @@ json.dumps({"ast": _ast, "function": _func, "resolvedOutput": _resolved}, defaul
 `;
 }
 
-async function runWithValidator(code: string, validator: string) {
-    const payloadB64 = toB64(JSON.stringify({ code, validator }));
+async function runWithValidator(code: string, validator: string, stdin: string) {
+    const payloadB64 = toB64(JSON.stringify({ code, validator, stdin }));
     const wrapper = `
 import base64, io, json, sys
 
@@ -213,6 +213,7 @@ if _exec_err is not None:
 else:
     _ns["STUDENT_CODE"] = _p["code"]
     _ns["STDOUT"] = _stdout
+    _ns["_TASK_STDIN"] = _p.get("stdin", "")
     _ns["VALIDATOR_RESULT"] = {"passed": False, "message": "валидатор не вернул результат"}
     try:
         exec(compile(_p["validator"], "<validator>", "exec"), _ns)
@@ -379,7 +380,7 @@ Image.Image.show = _patched_show
 
         if (validator) {
             try {
-                const r = await runWithValidator(code, validator);
+                const r = await runWithValidator(code, validator, stdin);
                 const images = await collectImages();
                 self.postMessage({
                     type: 'result',
