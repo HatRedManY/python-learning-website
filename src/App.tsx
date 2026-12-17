@@ -284,6 +284,7 @@ function App() {
             validator: currentTask.validator,
             stdin,
             packages: currentTask.packages ?? [],
+            sampleFiles: currentTask.sampleFiles ?? {},
         });
     };
 
