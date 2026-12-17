@@ -25,6 +25,129 @@ const decoder = new TextDecoder();
 
 let pyodide: PyodideInstance | null = null;
 
+const PYQT6_STUB = `
+import sys, types
+
+class _Signal:
+    def __init__(self):
+        self._slots = []
+    def connect(self, slot):
+        self._slots.append(slot)
+    def emit(self, *args):
+        for slot in list(self._slots):
+            try:
+                slot(*args)
+            except TypeError:
+                slot()
+
+class QApplication:
+    def __init__(self, argv=None): pass
+    def exec(self): return 0
+    def exec_(self): return 0
+
+class QWidget:
+    def __init__(self, parent=None): pass
+    def setLayout(self, layout): pass
+    def setCentralWidget(self, widget): pass
+    def show(self): pass
+
+class QMainWindow(QWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._title = ''
+    def setWindowTitle(self, title): self._title = title
+    def windowTitle(self): return self._title
+
+class QVBoxLayout:
+    def __init__(self, parent=None): self.widgets = []
+    def addWidget(self, w): self.widgets.append(w)
+
+class QPushButton(QWidget):
+    def __init__(self, text='', parent=None):
+        super().__init__(parent)
+        self._text = text
+        self.clicked = _Signal()
+    def setText(self, t): self._text = t
+    def text(self): return self._text
+    def click(self): self.clicked.emit()
+
+class QLabel(QWidget):
+    def __init__(self, text='', parent=None):
+        super().__init__(parent)
+        self._text = text
+    def setText(self, t): self._text = t
+    def text(self): return self._text
+
+class QLineEdit(QWidget):
+    def __init__(self, text='', parent=None):
+        super().__init__(parent)
+        self._text = text
+    def setText(self, t): self._text = t
+    def text(self): return self._text
+
+class QCheckBox(QWidget):
+    def __init__(self, text='', parent=None):
+        super().__init__(parent)
+        self._text = text
+        self._checked = False
+        self.stateChanged = _Signal()
+    def isChecked(self): return self._checked
+    def setChecked(self, v):
+        self._checked = bool(v)
+        self.stateChanged.emit(int(self._checked))
+    def text(self): return self._text
+
+class QRadioButton(QCheckBox):
+    def __init__(self, text='', parent=None):
+        super().__init__(text, parent)
+        self.toggled = _Signal()
+    def setChecked(self, v):
+        self._checked = bool(v)
+        self.toggled.emit(self._checked)
+    def setAutoExclusive(self, v): pass
+
+class QSlider(QWidget):
+    def __init__(self, orientation=None, parent=None):
+        super().__init__(parent)
+        self._value = 0
+        self.valueChanged = _Signal()
+    def value(self): return self._value
+    def setValue(self, v):
+        self._value = int(v)
+        self.valueChanged.emit(self._value)
+
+class QMessageBox(QWidget):
+    class StandardButton:
+        Yes = 1
+        No = 2
+        Ignore = 3
+        Ok = 4
+    _next_result = None
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._title = ''
+        self._text = ''
+        self._buttons = 0
+    def setWindowTitle(self, t): self._title = t
+    def setText(self, t): self._text = t
+    def setStandardButtons(self, b): self._buttons = b
+    def exec(self):
+        if QMessageBox._next_result is not None:
+            res = QMessageBox._next_result
+            QMessageBox._next_result = None
+            return res
+        return QMessageBox.StandardButton.Ok
+    def show(self): pass
+
+pyqt6 = types.ModuleType('PyQt6')
+qt_widgets = types.ModuleType('PyQt6.QtWidgets')
+for _name in ['QApplication','QMainWindow','QVBoxLayout','QWidget','QPushButton','QLabel','QLineEdit','QCheckBox','QRadioButton','QSlider','QMessageBox']:
+    setattr(qt_widgets, _name, globals()[_name])
+pyqt6.QtWidgets = qt_widgets
+sys.modules['PyQt6'] = pyqt6
+sys.modules['PyQt6.QtWidgets'] = qt_widgets
+`;
+
 async function initPyodide() {
     try {
         const mod: {
@@ -32,6 +155,13 @@ async function initPyodide() {
         } = await import(/* @vite-ignore */ `${PYODIDE_URL}pyodide.mjs`);
 
         pyodide = await mod.loadPyodide({ indexURL: PYODIDE_URL });
+        await pyodide.runPythonAsync(`
+import builtins, sys
+if not hasattr(builtins, 'exit'):
+    builtins.exit = sys.exit
+if not hasattr(builtins, 'quit'):
+    builtins.quit = sys.exit
+`);
         self.postMessage({ type: 'ready' });
     } catch (err) {
         self.postMessage({
@@ -44,8 +174,21 @@ async function initPyodide() {
 const pyodideReadyPromise = initPyodide();
 
 type IncomingMessage =
-    | { type: 'run'; code: string; checks?: Check[]; validator?: string; stdin?: string; packages?: string[] }
-    | { type: 'run-interactive'; requestId: number; code: string; kind: 'stdout' | 'image' | 'plot' };
+    | {
+        type: 'run';
+        code: string;
+        checks?: Check[];
+        validator?: string;
+        stdin?: string;
+        packages?: string[];
+        sampleFiles?: Record<string, string>;
+    }
+    | {
+        type: 'run-interactive';
+        requestId: number;
+        code: string;
+        kind: 'stdout' | 'image' | 'plot';
+    };
 
 function toB64(s: string): string {
     const bytes = new TextEncoder().encode(s);
@@ -80,25 +223,58 @@ function setupStdin(stdinString: string) {
 async function collectImages(): Promise<ImageResult[]> {
     try {
         const script = `
-import base64, glob, io, json
+import base64, glob, io, json, sys
 from PIL import Image
-_imgs = []
-for _path in sorted(glob.glob('/tmp/*.png') + glob.glob('/tmp/*.jpg')):
-    if _path == '/tmp/input.png':
-        continue
-    try:
-        _im = Image.open(_path)
-        _buf = io.BytesIO()
-        _im.save(_buf, format='PNG')
-        _imgs.append({'label': _path, 'base64': base64.b64encode(_buf.getvalue()).decode()})
-    except Exception:
-        pass
-for _name, _val in list(globals().items()):
-    if isinstance(_val, Image.Image):
-        _buf = io.BytesIO()
-        _val.save(_buf, format='PNG')
-        _imgs.append({'label': _name, 'base64': base64.b64encode(_buf.getvalue()).decode()})
-json.dumps(_imgs)
+
+def _collect_images():
+    if '/tmp/result.png' in glob.glob('/tmp/result.png'):
+        try:
+            _img = Image.open('/tmp/result.png')
+            _buf = io.BytesIO()
+            _img.save(_buf, format='PNG')
+            return [{'label': '/tmp/result.png', 'base64': base64.b64encode(_buf.getvalue()).decode()}]
+        except Exception:
+            pass
+
+    if 'matplotlib.pyplot' in sys.modules:
+        try:
+            import matplotlib.pyplot as plt
+            if plt.get_fignums():
+                _fig = plt.gcf()
+                _buf = io.BytesIO()
+                _fig.savefig(_buf, format='PNG', bbox_inches='tight')
+                _b64 = base64.b64encode(_buf.getvalue()).decode()
+                plt.close('all')
+                return [{'label': '/tmp/plot.png', 'base64': _b64}]
+        except Exception:
+            pass
+
+    _showed = sorted(glob.glob('/tmp/showed_*.png'))
+    if _showed:
+        try:
+            _img = Image.open(_showed[-1])
+            _buf = io.BytesIO()
+            _img.save(_buf, format='PNG')
+            return [{'label': _showed[-1], 'base64': base64.b64encode(_buf.getvalue()).decode()}]
+        except Exception:
+            pass
+
+    _others = [
+        p for p in sorted(glob.glob('/tmp/*.png') + glob.glob('/tmp/*.jpg'))
+        if p != '/tmp/input.png'
+    ]
+    if _others:
+        try:
+            _img = Image.open(_others[-1])
+            _buf = io.BytesIO()
+            _img.save(_buf, format='PNG')
+            return [{'label': _others[-1], 'base64': base64.b64encode(_buf.getvalue()).decode()}]
+        except Exception:
+            pass
+
+    return []
+
+json.dumps(_collect_images())
 `;
         const raw = await pyodide!.runPythonAsync(script);
         return JSON.parse(String(raw)) as ImageResult[];
@@ -184,8 +360,8 @@ json.dumps({"ast": _ast, "function": _func, "resolvedOutput": _resolved}, defaul
 `;
 }
 
-async function runWithValidator(code: string, validator: string) {
-    const payloadB64 = toB64(JSON.stringify({ code, validator }));
+async function runWithValidator(code: string, validator: string, stdin: string) {
+    const payloadB64 = toB64(JSON.stringify({ code, validator, stdin }));
     const wrapper = `
 import base64, io, json, sys
 
@@ -198,6 +374,9 @@ sys.stdout = _buf
 _exec_err = None
 try:
     exec(compile(_p["code"], "<student>", "exec"), _ns)
+except SystemExit as _e:
+    if _e.code not in (0, None):
+        _exec_err = "SystemExit: " + str(_e.code)
 except BaseException as _e:
     _exec_err = type(_e).__name__ + ": " + str(_e)
 finally:
@@ -210,6 +389,7 @@ if _exec_err is not None:
 else:
     _ns["STUDENT_CODE"] = _p["code"]
     _ns["STDOUT"] = _stdout
+    _ns["_TASK_STDIN"] = _p.get("stdin", "")
     _ns["VALIDATOR_RESULT"] = {"passed": False, "message": "валидатор не вернул результат"}
     try:
         exec(compile(_p["validator"], "<validator>", "exec"), _ns)
@@ -311,6 +491,12 @@ json.dumps(_r)
         if (kind === 'plot') {
             setupStdin('');
             await pyodide.loadPackage('matplotlib');
+            await pyodide.runPythonAsync(`
+import matplotlib
+matplotlib.use('AGG')
+import matplotlib.pyplot as plt
+plt.close('all')
+`);
             const payloadB64 = toB64(code);
             const script = `
 import matplotlib
@@ -319,6 +505,7 @@ import matplotlib.pyplot as plt
 import io, base64, json
 _ns = {}
 try:
+    plt.close('all')
     exec(compile(base64.b64decode("${payloadB64}").decode("utf-8"), "<student>", "exec"), _ns)
     if not plt.get_fignums():
         _r = {"error": "Код не создал ни одного графика (забудь plt.show(), просто вызови plt.plot)"}
@@ -341,10 +528,31 @@ json.dumps(_r)
     }
 
     if (data.type === 'run') {
-        const { code, checks = [], validator, stdin = '', packages = [] } = data;
+        const {
+            code,
+            checks = [],
+            validator,
+            stdin = '',
+            packages = [],
+            sampleFiles = {},
+        } = data;
 
         for (const pkg of packages) {
+            if (pkg === 'pyqt6-stub') continue;
             await pyodide.loadPackage(pkg);
+        }
+
+        if (packages.includes('matplotlib')) {
+            await pyodide.runPythonAsync(`
+import matplotlib
+matplotlib.use('AGG')
+import matplotlib.pyplot as plt
+plt.close('all')
+`);
+        }
+
+        if (packages.includes('pyqt6-stub')) {
+            await pyodide.runPythonAsync(PYQT6_STUB);
         }
 
         if (packages.includes('pillow')) {
@@ -372,11 +580,22 @@ Image.Image.show = _patched_show
 `);
         }
 
+        if (Object.keys(sampleFiles).length > 0) {
+            const payloadB64 = toB64(JSON.stringify(sampleFiles));
+            await pyodide.runPythonAsync(`
+import base64, json
+_files = json.loads(base64.b64decode("${payloadB64}").decode("utf-8"))
+for _name, _content in _files.items():
+    with open(_name, 'w', encoding='utf-8') as _f:
+        _f.write(_content)
+`);
+        }
+
         setupStdin(stdin);
 
         if (validator) {
             try {
-                const r = await runWithValidator(code, validator);
+                const r = await runWithValidator(code, validator, stdin);
                 const images = await collectImages();
                 self.postMessage({
                     type: 'result',

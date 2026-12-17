@@ -272,9 +272,10 @@ function App() {
         setFailures([]);
         setResultImages([]);
 
+        const timeoutMs = currentTask.packages?.includes('matplotlib') ? 20000 : 5000;
         timeoutRef.current = window.setTimeout(() => {
-            restartWorker('Превышено время выполнения (5 секунд)');
-        }, 5000);
+            restartWorker(`Превышено время выполнения (${timeoutMs / 1000} секунд)`);
+        }, timeoutMs);
 
         workerRef.current.postMessage({
             type: 'run',
@@ -283,6 +284,7 @@ function App() {
             validator: currentTask.validator,
             stdin,
             packages: currentTask.packages ?? [],
+            sampleFiles: currentTask.sampleFiles ?? {},
         });
     };
 
