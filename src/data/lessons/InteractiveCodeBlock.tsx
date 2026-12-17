@@ -1,12 +1,20 @@
 import { useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { python } from '@codemirror/lang-python';
+import { Play, Ban } from 'lucide-react';
 import { usePythonWorker } from './PythonWorkerContext';
 
 type Props = {
     starterCode: string;
     output: string;
     caption?: string;
+};
+
+const iconProps = {
+    size: 16,
+    strokeWidth: 3.5,
+    strokeLinecap: 'square' as const,
+    strokeLinejoin: 'miter' as const,
 };
 
 export function InteractiveCodeBlock({ starterCode, output, caption }: Props) {
@@ -38,8 +46,8 @@ export function InteractiveCodeBlock({ starterCode, output, caption }: Props) {
     };
 
     return (
-        <div style={{ margin: '1rem 0', border: '1px solid #ddd', borderRadius: 6 }}>
-            <div style={{ borderBottom: '1px solid #ddd' }} onKeyDown={handleKeyDown}>
+        <div className="interactive-block">
+            <div className="interactive-editor" onKeyDown={handleKeyDown}>
                 <CodeMirror
                     value={code}
                     height="120px"
@@ -48,42 +56,36 @@ export function InteractiveCodeBlock({ starterCode, output, caption }: Props) {
                 />
             </div>
 
-            <div style={{ padding: 8, display: 'flex', gap: 10, alignItems: 'center' }}>
+            <div className="interactive-actions">
                 {!running ? (
-                    <button onClick={handleRun} disabled={!isReady}>
+                    <button className="btn btn-sm" onClick={handleRun} disabled={!isReady}>
+                        <Play {...iconProps} />
                         {!isReady ? 'Загрузка...' : 'Запустить (Ctrl+Enter)'}
                     </button>
                 ) : (
-                    <button onClick={handleStop}>Остановить</button>
+                    <button className="btn btn-danger btn-sm" onClick={handleStop}>
+                        <Ban {...iconProps} />
+                        Остановить
+                    </button>
                 )}
-                {caption && (
-                    <span style={{ fontSize: '0.9em', color: '#666' }}>{caption}</span>
-                )}
+                {caption && <span className="interactive-caption">{caption}</span>}
             </div>
 
             {result?.timeout && (
-                <div style={{ color: 'crimson', padding: 8 }}>
-                    Превышено время выполнения
-                </div>
+                <div className="interactive-error">Превышено время выполнения</div>
             )}
 
             {!result?.timeout && result?.error && (
-                <div style={{ color: 'red', padding: 8 }}>{result.error}</div>
+                <div className="interactive-error">{result.error}</div>
             )}
 
             {output === 'stdout' && result?.stdout && (
-                <pre style={{ padding: 8, background: '#f6f8fa', margin: 0 }}>
-                    {result.stdout}
-                </pre>
+                <pre className="output-pre interactive-output">{result.stdout}</pre>
             )}
 
             {result?.base64 && (
-                <div style={{ padding: 8, textAlign: 'center' }}>
-                    <img
-                        src={`data:image/png;base64,${result.base64}`}
-                        alt="Результат"
-                        style={{ maxWidth: '100%', border: '1px solid #eee', borderRadius: 4 }}
-                    />
+                <div className="interactive-image">
+                    <img src={`data:image/png;base64,${result.base64}`} alt="Результат" />
                 </div>
             )}
         </div>

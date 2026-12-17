@@ -324,9 +324,9 @@ function App() {
         <div className="app-shell">
             <header className="app-header">
                 <button
+                    type="button"
                     className="app-brand"
                     onClick={() => setMode('home')}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
                 >
                     <span className="app-brand-mark">Py</span>
                     Python Lab
@@ -521,15 +521,29 @@ function App() {
                                     {resultImages.length > 0 && (
                                         <div style={{ marginTop: 'var(--space-4)' }}>
                                             <h4 className="history-title">Изображения</h4>
-                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-3)', marginTop: 'var(--space-2)' }}>
+                                            <div
+                                                style={{
+                                                    display: 'flex',
+                                                    flexWrap: 'wrap',
+                                                    gap: 'var(--space-3)',
+                                                    marginTop: 'var(--space-2)',
+                                                }}
+                                            >
                                                 {resultImages.map((img, i) => (
                                                     <figure key={i} style={{ margin: 0 }}>
                                                         <img
                                                             src={`data:image/png;base64,${img.base64}`}
                                                             alt={img.label}
-                                                            style={{ maxWidth: 240, border: 'var(--border-w) solid var(--black)' }}
+                                                            className="lesson-image"
+                                                            style={{ maxWidth: 240 }}
                                                         />
-                                                        <figcaption style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)', marginTop: 4 }}>
+                                                        <figcaption
+                                                            style={{
+                                                                fontSize: 'var(--fs-sm)',
+                                                                color: 'var(--text-muted)',
+                                                                marginTop: 4,
+                                                            }}
+                                                        >
                                                             {img.label}
                                                         </figcaption>
                                                     </figure>

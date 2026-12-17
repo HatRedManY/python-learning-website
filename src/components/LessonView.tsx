@@ -1,9 +1,9 @@
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
+import { ArrowRight } from 'lucide-react';
 import type { Lesson } from '../types';
 import 'highlight.js/styles/github.css';
-
 import { PythonWorkerProvider } from '../data/lessons/PythonWorkerContext';
 import { InteractiveCodeBlock } from '../data/lessons/InteractiveCodeBlock';
 
@@ -15,15 +15,18 @@ type Props = {
 export function LessonView({ lesson, onGoToTask }: Props) {
     return (
         <PythonWorkerProvider>
-            <div style={{ padding: '1rem', overflowY: 'auto', height: '100%', boxSizing: 'border-box' }}>
-                <h1>{lesson.title}</h1>
-                <p style={{ color: '#666' }}>{lesson.description}</p>
+            <div className="lesson-page">
+                <h1 className="lesson-title">{lesson.title}</h1>
+                <p className="lesson-description">{lesson.description}</p>
 
                 {lesson.blocks.map((block, i) => {
                     if (block.type === 'markdown') {
                         return (
                             <div key={i} className="lesson-content">
-                                <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]}>
+                                <ReactMarkdown
+                                    remarkPlugins={[remarkGfm]}
+                                    rehypePlugins={[rehypeHighlight]}
+                                >
                                     {block.content}
                                 </ReactMarkdown>
                             </div>
@@ -31,7 +34,14 @@ export function LessonView({ lesson, onGoToTask }: Props) {
                     }
 
                     if (block.type === 'image') {
-                        return <img key={i} src={block.src} alt={block.alt ?? ''} style={{ maxWidth: '100%' }} />;
+                        return (
+                            <img
+                                key={i}
+                                className="lesson-image"
+                                src={block.src}
+                                alt={block.alt ?? ''}
+                            />
+                        );
                     }
 
                     if (block.type === 'code') {
@@ -49,8 +59,14 @@ export function LessonView({ lesson, onGoToTask }: Props) {
                 })}
 
                 {lesson.relatedTaskId && onGoToTask && (
-                    <button onClick={onGoToTask} style={{ marginTop: '1rem' }}>
-                        Перейти к заданию →
+                    <button className="btn btn-primary" onClick={onGoToTask}>
+                        Перейти к заданию
+                        <ArrowRight
+                            size={20}
+                            strokeWidth={3.5}
+                            strokeLinecap="square"
+                            strokeLinejoin="miter"
+                        />
                     </button>
                 )}
             </div>
