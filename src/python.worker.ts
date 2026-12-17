@@ -25,6 +25,129 @@ const decoder = new TextDecoder();
 
 let pyodide: PyodideInstance | null = null;
 
+const PYQT6_STUB = `
+import sys, types
+
+class _Signal:
+    def __init__(self):
+        self._slots = []
+    def connect(self, slot):
+        self._slots.append(slot)
+    def emit(self, *args):
+        for slot in list(self._slots):
+            try:
+                slot(*args)
+            except TypeError:
+                slot()
+
+class QApplication:
+    def __init__(self, argv=None): pass
+    def exec(self): return 0
+    def exec_(self): return 0
+
+class QWidget:
+    def __init__(self, parent=None): pass
+    def setLayout(self, layout): pass
+    def setCentralWidget(self, widget): pass
+    def show(self): pass
+
+class QMainWindow(QWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._title = ''
+    def setWindowTitle(self, title): self._title = title
+    def windowTitle(self): return self._title
+
+class QVBoxLayout:
+    def __init__(self, parent=None): self.widgets = []
+    def addWidget(self, w): self.widgets.append(w)
+
+class QPushButton(QWidget):
+    def __init__(self, text='', parent=None):
+        super().__init__(parent)
+        self._text = text
+        self.clicked = _Signal()
+    def setText(self, t): self._text = t
+    def text(self): return self._text
+    def click(self): self.clicked.emit()
+
+class QLabel(QWidget):
+    def __init__(self, text='', parent=None):
+        super().__init__(parent)
+        self._text = text
+    def setText(self, t): self._text = t
+    def text(self): return self._text
+
+class QLineEdit(QWidget):
+    def __init__(self, text='', parent=None):
+        super().__init__(parent)
+        self._text = text
+    def setText(self, t): self._text = t
+    def text(self): return self._text
+
+class QCheckBox(QWidget):
+    def __init__(self, text='', parent=None):
+        super().__init__(parent)
+        self._text = text
+        self._checked = False
+        self.stateChanged = _Signal()
+    def isChecked(self): return self._checked
+    def setChecked(self, v):
+        self._checked = bool(v)
+        self.stateChanged.emit(int(self._checked))
+    def text(self): return self._text
+
+class QRadioButton(QCheckBox):
+    def __init__(self, text='', parent=None):
+        super().__init__(text, parent)
+        self.toggled = _Signal()
+    def setChecked(self, v):
+        self._checked = bool(v)
+        self.toggled.emit(self._checked)
+    def setAutoExclusive(self, v): pass
+
+class QSlider(QWidget):
+    def __init__(self, orientation=None, parent=None):
+        super().__init__(parent)
+        self._value = 0
+        self.valueChanged = _Signal()
+    def value(self): return self._value
+    def setValue(self, v):
+        self._value = int(v)
+        self.valueChanged.emit(self._value)
+
+class QMessageBox(QWidget):
+    class StandardButton:
+        Yes = 1
+        No = 2
+        Ignore = 3
+        Ok = 4
+    _next_result = None
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._title = ''
+        self._text = ''
+        self._buttons = 0
+    def setWindowTitle(self, t): self._title = t
+    def setText(self, t): self._text = t
+    def setStandardButtons(self, b): self._buttons = b
+    def exec(self):
+        if QMessageBox._next_result is not None:
+            res = QMessageBox._next_result
+            QMessageBox._next_result = None
+            return res
+        return QMessageBox.StandardButton.Ok
+    def show(self): pass
+
+pyqt6 = types.ModuleType('PyQt6')
+qt_widgets = types.ModuleType('PyQt6.QtWidgets')
+for _name in ['QApplication','QMainWindow','QVBoxLayout','QWidget','QPushButton','QLabel','QLineEdit','QCheckBox','QRadioButton','QSlider','QMessageBox']:
+    setattr(qt_widgets, _name, globals()[_name])
+pyqt6.QtWidgets = qt_widgets
+sys.modules['PyQt6'] = pyqt6
+sys.modules['PyQt6.QtWidgets'] = qt_widgets
+`;
+
 async function initPyodide() {
     try {
         const mod: {
@@ -426,6 +549,10 @@ matplotlib.use('AGG')
 import matplotlib.pyplot as plt
 plt.close('all')
 `);
+        }
+
+        if (packages.includes('pyqt6-stub')) {
+            await pyodide.runPythonAsync(PYQT6_STUB);
         }
 
         if (packages.includes('pillow')) {
