@@ -198,6 +198,9 @@ sys.stdout = _buf
 _exec_err = None
 try:
     exec(compile(_p["code"], "<student>", "exec"), _ns)
+except SystemExit as _e:
+    if _e.code not in (0, None):
+        _exec_err = "SystemExit: " + str(_e.code)
 except BaseException as _e:
     _exec_err = type(_e).__name__ + ": " + str(_e)
 finally:
