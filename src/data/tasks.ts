@@ -16,6 +16,7 @@ import pyplotBarValidator from './validators/pyplot-bar.py?raw';
 import pyplotScatterValidator from './validators/pyplot-scatter.py?raw';
 import pyplotSubplotsValidator from './validators/pyplot-subplots.py?raw';
 import fileWriteNValidator from './validators/file-write-n.py?raw';
+import fileContainsValidator from './validators/file-contains.py?raw';
 
 export const tasks: Task[] = [
     {
@@ -329,5 +330,20 @@ with open('text_file.txt', 'a') as file:
         stdin: 'Привет\n3\n',
         sampleFiles: { 'text_file.txt': '' },
         validator: fileWriteNValidator,
+    },
+    {
+        id: 'file-contains',
+        title: 'Проверить на вхождение строки',
+        description:
+            'Считайте строку и проверьте, входит ли она в файл text_file.txt. Выведите «Вхождение есть» или «Вхождение нет».',
+        starterCode: `string = input('Введите строку: ')
+with open('text_file.txt', 'r') as file:
+    if file.read().find(string) == -1:
+        print('Вхождение нет')
+    else:
+        print('Вхождение есть')`,
+        stdin: 'python\n',
+        sampleFiles: { 'text_file.txt': 'hello world\npython\n' },
+        validator: fileContainsValidator,
     },
 ];
