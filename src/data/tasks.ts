@@ -14,6 +14,7 @@ import matrixSumSquaresValidator from './validators/matrix-sum-squares.py?raw';
 import pyplotLineValidator from './validators/pyplot-line.py?raw';
 import pyplotBarValidator from './validators/pyplot-bar.py?raw';
 import pyplotScatterValidator from './validators/pyplot-scatter.py?raw';
+import pyplotSubplotsValidator from './validators/pyplot-subplots.py?raw';
 
 export const tasks: Task[] = [
     {
@@ -275,7 +276,7 @@ plt.ylabel("Продажи")
     },
     {
         id: 'pyplot-scatter',
-        title: 'Диаграмма рассеяния (Pyplot)',
+        title: 'Диаграмма рассеяния',
         description:
             'Постройте диаграмму рассеяния (scatter) для заданных пар (x, y), добавьте заголовок и включите сетку.',
         starterCode: `import matplotlib.pyplot as plt
@@ -292,5 +293,26 @@ plt.grid(True)
 `,
         packages: ['matplotlib'],
         validator: pyplotScatterValidator,
+    },
+    {
+        id: 'pyplot-subplots',
+        title: 'Два графика на одном рисунке (Pyplot)',
+        description:
+            'Создайте один рисунок с двумя областями (например, plt.subplots(1, 2)): слева постройте график sin(x), справа — cos(x) на отрезке от 0 до 6.28.',
+        starterCode: `import math
+import matplotlib.pyplot as plt
+
+x = [i * 0.5 for i in range(13)]
+y_sin = [math.sin(v) for v in x]
+y_cos = [math.cos(v) for v in x]
+
+fig, axes = plt.subplots(1, 2, figsize=(8, 3))
+axes[0].plot(x, y_sin)
+axes[0].set_title("sin(x)")
+axes[1].plot(x, y_cos)
+axes[1].set_title("cos(x)")
+`,
+        packages: ['matplotlib'],
+        validator: pyplotSubplotsValidator,
     },
 ];
