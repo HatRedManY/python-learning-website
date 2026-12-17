@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { python } from '@codemirror/lang-python';
+import { Check, X, Square, Play, Ban } from 'lucide-react';
 import './App.css';
 import { tasks } from './data/tasks';
 import { checkTask, type CheckResult, type PythonCheckResults } from './lib/checkTask';
@@ -41,6 +42,13 @@ type WorkerMessage =
 
 type Status = 'idle' | 'pass' | 'fail';
 type Mode = 'tasks' | 'lessons';
+
+const iconProps = {
+    size: 18,
+    strokeWidth: 3.5,
+    strokeLinecap: 'square' as const,
+    strokeLinejoin: 'miter' as const,
+};
 
 function App() {
     const workerRef = useRef<Worker | null>(null);
@@ -305,150 +313,183 @@ function App() {
     const buttonLabel = !isReady ? 'Загрузка Python...' : 'Запустить';
 
     return (
-        <div className="app-layout">
-            <aside className="sidebar">
+        <div className="app-shell">
+            <header className="app-header">
+                <div className="app-brand">
+                    <span className="app-brand-mark">Py</span>
+                    Python Lab
+                </div>
                 <div className="tabs">
                     <button
-                        className={`btn ${mode === 'tasks' ? 'btn-primary' : ''}`}
+                        className={`btn btn-sm ${mode === 'tasks' ? 'btn-primary' : ''}`}
                         onClick={() => setMode('tasks')}
-                        disabled={mode === 'tasks'}
                     >
                         Задания
                     </button>
                     <button
-                        className={`btn ${mode === 'lessons' ? 'btn-primary' : ''}`}
+                        className={`btn btn-sm ${mode === 'lessons' ? 'btn-primary' : ''}`}
                         onClick={() => setMode('lessons')}
-                        disabled={mode === 'lessons'}
                     >
                         Уроки
                     </button>
                 </div>
+            </header>
 
-                {mode === 'tasks' ? (
-                    <>
-                        <div className="task-counter">
-                            Задание {taskIndex + 1} из {tasks.length}
-                        </div>
-                        <h2 className="task-title">{currentTask.title}</h2>
-                        <p className="task-description">{currentTask.description}</p>
+            <div className="app-layout">
+                <aside className="sidebar">
+                    <div className="panel-header">
+                        <span className="panel-title">
+                            {mode === 'tasks' ? 'Задания' : 'Уроки'}
+                        </span>
+                    </div>
+                    <div className="sidebar-inner">
+                        {mode === 'tasks' ? (
+                            <>
+                                <div className="task-counter">
+                                    Задание {taskIndex + 1} из {tasks.length}
+                                </div>
+                                <h2 className="task-title">{currentTask.title}</h2>
+                                <p className="task-description">{currentTask.description}</p>
 
-                        <div className="nav-row">
-                            <button className="btn" onClick={prevTask} disabled={tasks.length < 2}>
-                                Назад
-                            </button>
-                            <button className="btn" onClick={nextTask} disabled={tasks.length < 2}>
-                                Следующее
-                            </button>
-                        </div>
+                                <div className="nav-row">
+                                    <button className="btn btn-sm" onClick={prevTask} disabled={tasks.length < 2}>
+                                        Назад
+                                    </button>
+                                    <button className="btn btn-sm" onClick={nextTask} disabled={tasks.length < 2}>
+                                        Следующее
+                                    </button>
+                                </div>
 
-                        <ul className="task-list">
-                            {tasks.map((task, i) => {
-                                const done = completedTasks.includes(task.id);
-                                return (
-                                    <li key={task.id}>
+                                <ul className="task-list">
+                                    {tasks.map((task, i) => {
+                                        const done = completedTasks.includes(task.id);
+                                        return (
+                                            <li key={task.id}>
+                                                <button
+                                                    className={`task-item ${i === taskIndex ? 'active' : ''}`}
+                                                    onClick={() => setTaskIndex(i)}
+                                                >
+                                                    <span className="task-mark">
+                                                        {done ? (
+                                                            <Check {...iconProps} size={16} />
+                                                        ) : (
+                                                            <Square {...iconProps} size={16} />
+                                                        )}
+                                                    </span>
+                                                    {task.title}
+                                                </button>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </>
+                        ) : (
+                            <ul className="task-list">
+                                {allLessons.map((lesson, i) => (
+                                    <li key={lesson.id}>
                                         <button
-                                            className={`task-item ${i === taskIndex ? 'active' : ''}`}
-                                            onClick={() => setTaskIndex(i)}
+                                            className={`task-item ${i === lessonIndex ? 'active' : ''}`}
+                                            onClick={() => setLessonIndex(i)}
                                         >
-                                            <span className="task-mark">{done ? '✅' : '⬜'}</span>
-                                            {task.title}
+                                            {lesson.title}
                                         </button>
                                     </li>
-                                );
-                            })}
-                        </ul>
-                    </>
-                ) : (
-                    <>
-                        <h2 className="panel-title">Список уроков</h2>
-                        <ul className="task-list">
-                            {allLessons.map((lesson, i) => (
-                                <li key={lesson.id}>
-                                    <button
-                                        className={`task-item ${i === lessonIndex ? 'active' : ''}`}
-                                        onClick={() => setLessonIndex(i)}
-                                    >
-                                        {lesson.title}
-                                    </button>
-                                </li>
-                            ))}
-                        </ul>
-                    </>
-                )}
-            </aside>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
+                </aside>
 
-            <main className="main">
-                {mode === 'tasks' ? (
-                    <>
-                        <section className="editor-panel">
-                            <h3 className="panel-title">Редактор кода</h3>
-
-                            <div className="editor-actions">
-                                {!isRunning ? (
-                                    <button className="btn btn-primary" onClick={runCode} disabled={!isReady}>
-                                        {buttonLabel}
-                                    </button>
-                                ) : (
-                                    <button className="btn btn-danger" onClick={stopExecution}>
-                                        Остановить
-                                    </button>
-                                )}
-                            </div>
-
-                            <div className="editor-wrapper">
-                                <CodeMirror
-                                    value={code}
-                                    height="200px"
-                                    extensions={[python()]}
-                                    onChange={(value) => {
-                                        setCode(value);
-                                        saveTaskCode(currentTask.id, value);
-                                    }}
-                                />
-                            </div>
-
-                            <div className="stdin-field">
-                                <label className="stdin-label">
-                                    Входные данные (stdin, по одной строке на каждый input()):
-                                </label>
-                                <textarea
-                                    className="stdin-textarea"
-                                    value={stdin}
-                                    onChange={(e) => setStdin(e.target.value)}
-                                    rows={3}
-                                    spellCheck={false}
-                                    placeholder={'Например:\n2\n3'}
-                                />
-                            </div>
-                        </section>
-
-                        <section className="output-panel">
-                            <h3 className="panel-title">Вывод</h3>
-                            <pre className="output-pre">{output || 'Здесь появится результат...'}</pre>
-
-                            {status === 'pass' && <p className="status status-pass">✅ Верно</p>}
-                            {status === 'fail' && (
-                                <div className="status status-fail">
-                                    <p className="status-title">❌ Неверно</p>
-                                    <ul className="status-list">
-                                        {failures.map((f, i) => (
-                                            <li key={i}>{f.message}</li>
-                                        ))}
-                                    </ul>
+                <main className="main">
+                    {mode === 'tasks' ? (
+                        <>
+                            <section className="panel editor-panel">
+                                <div className="panel-header">
+                                    <h3 className="panel-title">Редактор кода</h3>
                                 </div>
-                            )}
+                                <div className="panel-body">
+                                    <div className="editor-actions">
+                                        {!isRunning ? (
+                                            <button className="btn" onClick={runCode} disabled={!isReady}>
+                                                <Play {...iconProps} />
+                                                {buttonLabel}
+                                            </button>
+                                        ) : (
+                                            <button className="btn btn-danger" onClick={stopExecution}>
+                                                <Ban {...iconProps} />
+                                                Остановить
+                                            </button>
+                                        )}
+                                    </div>
 
-                            <HistoryPanel
-                                records={history}
-                                onClear={() => setHistory(clearHistory())}
-                                onRestore={restoreFromHistory}
-                            />
-                        </section>
-                    </>
-                ) : (
-                    <LessonView lesson={allLessons[lessonIndex]} />
-                )}
-            </main>
+                                    <div className="editor-wrapper">
+                                        <CodeMirror
+                                            value={code}
+                                            height="200px"
+                                            extensions={[python()]}
+                                            onChange={(value) => {
+                                                setCode(value);
+                                                saveTaskCode(currentTask.id, value);
+                                            }}
+                                        />
+                                    </div>
+
+                                    <div className="stdin-field">
+                                        <label className="stdin-label">
+                                            Входные данные (stdin, по одной строке на каждый input()):
+                                        </label>
+                                        <textarea
+                                            className="stdin-textarea"
+                                            value={stdin}
+                                            onChange={(e) => setStdin(e.target.value)}
+                                            rows={3}
+                                            spellCheck={false}
+                                            placeholder={'Например:\n2\n3'}
+                                        />
+                                    </div>
+                                </div>
+                            </section>
+
+                            <section className="panel output-panel">
+                                <div className="panel-header">
+                                    <h3 className="panel-title">Вывод</h3>
+                                </div>
+                                <div className="panel-body">
+                                    <pre className="output-pre">{output || 'Здесь появится результат...'}</pre>
+
+                                    {status === 'pass' && (
+                                        <p className="status status-pass">
+                                            <Check {...iconProps} />
+                                            Верно
+                                        </p>
+                                    )}
+                                    {status === 'fail' && (
+                                        <div className="status status-fail">
+                                            <p className="status-title">
+                                                <X {...iconProps} />
+                                                Неверно
+                                            </p>
+                                            <ul className="status-list">
+                                                {failures.map((f, i) => (
+                                                    <li key={i}>{f.message}</li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    )}
+
+                                    <HistoryPanel
+                                        records={history}
+                                        onClear={() => setHistory(clearHistory())}
+                                        onRestore={restoreFromHistory}
+                                    />
+                                </div>
+                            </section>
+                        </>
+                    ) : (
+                        <LessonView lesson={allLessons[lessonIndex]} />
+                    )}
+                </main>
+            </div>
         </div>
     );
 }
