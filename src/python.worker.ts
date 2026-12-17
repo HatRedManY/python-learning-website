@@ -44,8 +44,20 @@ async function initPyodide() {
 const pyodideReadyPromise = initPyodide();
 
 type IncomingMessage =
-    | { type: 'run'; code: string; checks?: Check[]; validator?: string; stdin?: string; packages?: string[] }
-    | { type: 'run-interactive'; requestId: number; code: string; kind: 'stdout' | 'image' | 'plot' };
+    | {
+        type: 'run';
+        code: string;
+        checks?: Check[];
+        validator?: string;
+        stdin?: string;
+        packages?: string[];
+    }
+    | {
+        type: 'run-interactive';
+        requestId: number;
+        code: string;
+        kind: 'stdout' | 'image' | 'plot';
+    };
 
 function toB64(s: string): string {
     const bytes = new TextEncoder().encode(s);
@@ -80,36 +92,56 @@ function setupStdin(stdinString: string) {
 async function collectImages(): Promise<ImageResult[]> {
     try {
         const script = `
-import base64, glob, io, json
+import base64, glob, io, json, sys
 from PIL import Image
 
 def _collect_images():
-    _target = None
     if '/tmp/result.png' in glob.glob('/tmp/result.png'):
-        _target = '/tmp/result.png'
-    else:
-        _showed = sorted(glob.glob('/tmp/showed_*.png'))
-        if _showed:
-            _target = _showed[-1]
-        else:
-            _others = [
-                p for p in sorted(glob.glob('/tmp/*.png') + glob.glob('/tmp/*.jpg'))
-                if p != '/tmp/input.png'
-            ]
-            if _others:
-                _target = _others[-1]
+        try:
+            _img = Image.open('/tmp/result.png')
+            _buf = io.BytesIO()
+            _img.save(_buf, format='PNG')
+            return [{'label': '/tmp/result.png', 'base64': base64.b64encode(_buf.getvalue()).decode()}]
+        except Exception:
+            pass
 
-    if _target is None:
-        return []
+    if 'matplotlib.pyplot' in sys.modules:
+        try:
+            import matplotlib.pyplot as plt
+            if plt.get_fignums():
+                _fig = plt.gcf()
+                _buf = io.BytesIO()
+                _fig.savefig(_buf, format='PNG', bbox_inches='tight')
+                _b64 = base64.b64encode(_buf.getvalue()).decode()
+                plt.close('all')
+                return [{'label': '/tmp/plot.png', 'base64': _b64}]
+        except Exception:
+            pass
 
-    try:
-        _img = Image.open(_target)
-        _buf = io.BytesIO()
-        _img.save(_buf, format='PNG')
-        _b64 = base64.b64encode(_buf.getvalue()).decode()
-        return [{'label': _target, 'base64': _b64}]
-    except Exception:
-        return []
+    _showed = sorted(glob.glob('/tmp/showed_*.png'))
+    if _showed:
+        try:
+            _img = Image.open(_showed[-1])
+            _buf = io.BytesIO()
+            _img.save(_buf, format='PNG')
+            return [{'label': _showed[-1], 'base64': base64.b64encode(_buf.getvalue()).decode()}]
+        except Exception:
+            pass
+
+    _others = [
+        p for p in sorted(glob.glob('/tmp/*.png') + glob.glob('/tmp/*.jpg'))
+        if p != '/tmp/input.png'
+    ]
+    if _others:
+        try:
+            _img = Image.open(_others[-1])
+            _buf = io.BytesIO()
+            _img.save(_buf, format='PNG')
+            return [{'label': _others[-1], 'base64': base64.b64encode(_buf.getvalue()).decode()}]
+        except Exception:
+            pass
+
+    return []
 
 json.dumps(_collect_images())
 `;
@@ -328,6 +360,12 @@ json.dumps(_r)
         if (kind === 'plot') {
             setupStdin('');
             await pyodide.loadPackage('matplotlib');
+            await pyodide.runPythonAsync(`
+import matplotlib
+matplotlib.use('AGG')
+import matplotlib.pyplot as plt
+plt.close('all')
+`);
             const payloadB64 = toB64(code);
             const script = `
 import matplotlib
@@ -336,6 +374,7 @@ import matplotlib.pyplot as plt
 import io, base64, json
 _ns = {}
 try:
+    plt.close('all')
     exec(compile(base64.b64decode("${payloadB64}").decode("utf-8"), "<student>", "exec"), _ns)
     if not plt.get_fignums():
         _r = {"error": "Код не создал ни одного графика (забудь plt.show(), просто вызови plt.plot)"}
@@ -362,6 +401,15 @@ json.dumps(_r)
 
         for (const pkg of packages) {
             await pyodide.loadPackage(pkg);
+        }
+
+        if (packages.includes('matplotlib')) {
+            await pyodide.runPythonAsync(`
+import matplotlib
+matplotlib.use('AGG')
+import matplotlib.pyplot as plt
+plt.close('all')
+`);
         }
 
         if (packages.includes('pillow')) {
