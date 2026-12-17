@@ -82,23 +82,36 @@ async function collectImages(): Promise<ImageResult[]> {
         const script = `
 import base64, glob, io, json
 from PIL import Image
-_imgs = []
-for _path in sorted(glob.glob('/tmp/*.png') + glob.glob('/tmp/*.jpg')):
-    if _path == '/tmp/input.png':
-        continue
+
+def _collect_images():
+    _target = None
+    if '/tmp/result.png' in glob.glob('/tmp/result.png'):
+        _target = '/tmp/result.png'
+    else:
+        _showed = sorted(glob.glob('/tmp/showed_*.png'))
+        if _showed:
+            _target = _showed[-1]
+        else:
+            _others = [
+                p for p in sorted(glob.glob('/tmp/*.png') + glob.glob('/tmp/*.jpg'))
+                if p != '/tmp/input.png'
+            ]
+            if _others:
+                _target = _others[-1]
+
+    if _target is None:
+        return []
+
     try:
-        _im = Image.open(_path)
+        _img = Image.open(_target)
         _buf = io.BytesIO()
-        _im.save(_buf, format='PNG')
-        _imgs.append({'label': _path, 'base64': base64.b64encode(_buf.getvalue()).decode()})
+        _img.save(_buf, format='PNG')
+        _b64 = base64.b64encode(_buf.getvalue()).decode()
+        return [{'label': _target, 'base64': _b64}]
     except Exception:
-        pass
-for _name, _val in list(globals().items()):
-    if isinstance(_val, Image.Image):
-        _buf = io.BytesIO()
-        _val.save(_buf, format='PNG')
-        _imgs.append({'label': _name, 'base64': base64.b64encode(_buf.getvalue()).decode()})
-json.dumps(_imgs)
+        return []
+
+json.dumps(_collect_images())
 `;
         const raw = await pyodide!.runPythonAsync(script);
         return JSON.parse(String(raw)) as ImageResult[];
