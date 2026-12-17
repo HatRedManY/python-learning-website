@@ -146,4 +146,22 @@ while True:
         stdin: Array(100).fill('1').join('\n') + '\n',
         validator: scalesValidator,
     },
+    {
+        id: 'string-to-numbers-list',
+        title: 'Строка в список чисел',
+        description:
+            'Считайте строку из stdin, разбейте её по пробелам, оставьте только токены, состоящие только из цифр, и выведите список целых чисел.',
+        starterCode: `string = input().split()
+list_numbers = []
+# пройдите по string и добавьте в list_numbers только цифровые токены
+print(list_numbers)`,
+        stdin: '12 34 a 56 b 78\n',
+        checks: [
+            {
+                type: 'output',
+                expectedStdout: '{= [int(x) for x in stdin[0].split() if x.isdigit()]}',
+                comparison: 'trim',
+            },
+        ],
+    },
 ];
