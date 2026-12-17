@@ -58,6 +58,7 @@ type IncomingMessage =
         validator?: string;
         stdin?: string;
         packages?: string[];
+        sampleFiles?: Record<string, string>;
     }
     | {
         type: 'run-interactive';
@@ -404,9 +405,17 @@ json.dumps(_r)
     }
 
     if (data.type === 'run') {
-        const { code, checks = [], validator, stdin = '', packages = [] } = data;
+        const {
+            code,
+            checks = [],
+            validator,
+            stdin = '',
+            packages = [],
+            sampleFiles = {},
+        } = data;
 
         for (const pkg of packages) {
+            if (pkg === 'pyqt6-stub') continue;
             await pyodide.loadPackage(pkg);
         }
 
@@ -441,6 +450,17 @@ def _patched_show(self, title=None):
         n += 1
     self.save(f'/tmp/showed_{n}.png')
 Image.Image.show = _patched_show
+`);
+        }
+
+        if (Object.keys(sampleFiles).length > 0) {
+            const payloadB64 = toB64(JSON.stringify(sampleFiles));
+            await pyodide.runPythonAsync(`
+import base64, json
+_files = json.loads(base64.b64decode("${payloadB64}").decode("utf-8"))
+for _name, _content in _files.items():
+    with open(_name, 'w', encoding='utf-8') as _f:
+        _f.write(_content)
 `);
         }
 
