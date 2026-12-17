@@ -10,6 +10,7 @@ import numpyTransformValidator from './validators/numpy-transform.py?raw';
 import scalesValidator from './validators/scales-classes.py?raw';
 import numberTransformValidator from './validators/number-transform.py?raw';
 import stringPunctuationValidator from './validators/string-punctuation.py?raw';
+import matrixSumSquaresValidator from './validators/matrix-sum-squares.py?raw';
 
 export const tasks: Task[] = [
     {
@@ -211,5 +212,23 @@ string = input()
 print(transformation(line=string))`,
         stdin: 'Привет, мир! Как дела?\n',
         validator: stringPunctuationValidator,
+    },
+    {
+        id: 'matrix-sum-squares',
+        title: 'Сумма квадратов матрицы',
+        description:
+            'Считайте количество строк и столбцов, затем элементы матрицы (по одному числу на строку). Выведите сумму квадратов всех элементов.',
+        starterCode: `rows = int(input())
+cols = int(input())
+matrix = []
+for _ in range(rows):
+    row = []
+    for _ in range(cols):
+        row.append(float(input()))
+    matrix.append(row)
+
+# вычислите сумму квадратов элементов и выведите её`,
+        stdin: '2\n2\n1\n2\n3\n4\n',
+        validator: matrixSumSquaresValidator,
     },
 ];
