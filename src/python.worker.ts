@@ -32,6 +32,13 @@ async function initPyodide() {
         } = await import(/* @vite-ignore */ `${PYODIDE_URL}pyodide.mjs`);
 
         pyodide = await mod.loadPyodide({ indexURL: PYODIDE_URL });
+        await pyodide.runPythonAsync(`
+import builtins, sys
+if not hasattr(builtins, 'exit'):
+    builtins.exit = sys.exit
+if not hasattr(builtins, 'quit'):
+    builtins.quit = sys.exit
+`);
         self.postMessage({ type: 'ready' });
     } catch (err) {
         self.postMessage({
