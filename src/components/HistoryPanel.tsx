@@ -1,3 +1,4 @@
+import { Check, X } from 'lucide-react';
 import type { RunRecord } from '../lib/history';
 
 type Props = {
@@ -6,81 +7,54 @@ type Props = {
     onRestore?: (record: RunRecord) => void;
 };
 
+const iconProps = {
+    size: 16,
+    strokeWidth: 3.5,
+    strokeLinecap: 'square' as const,
+    strokeLinejoin: 'miter' as const,
+};
+
 export function HistoryPanel({ records, onClear, onRestore }: Props) {
     if (records.length === 0) return null;
 
     return (
-        <div
-            style={{
-                marginTop: '1rem',
-                borderTop: '1px solid #eee',
-                paddingTop: '0.75rem',
-            }}
-        >
-            <div
-                style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    marginBottom: '0.5rem',
-                }}
-            >
-                <h4 style={{ margin: 0 }}>История запусков</h4>
+        <div className="history-panel">
+            <div className="history-header">
+                <h4 className="history-title">История запусков</h4>
                 {onClear && (
-                    <button onClick={onClear} style={{ fontSize: '0.8em' }}>
+                    <button className="history-clear" onClick={onClear}>
                         Очистить
                     </button>
                 )}
             </div>
 
-            <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+            <ul className="history-list">
                 {records.map((r) => (
-                    <li
-                        key={r.id}
-                        style={{
-                            border: '1px solid #eee',
-                            borderRadius: 4,
-                            padding: '0.4rem',
-                            marginBottom: '0.3rem',
-                            fontSize: '0.85em',
-                        }}
-                    >
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                            <span>{r.passed ? '✅' : '❌'}</span>
-                            <span style={{ color: '#666' }}>
+                    <li key={r.id} className="history-item">
+                        <div className="history-row">
+                            <span className="history-mark">
+                                {r.passed ? <Check {...iconProps} /> : <X {...iconProps} />}
+                            </span>
+                            <span className="history-time">
                                 {new Date(r.timestamp).toLocaleTimeString()}
                             </span>
                         </div>
 
-                        <div
-                            style={{
-                                fontFamily: 'monospace',
-                                whiteSpace: 'pre-wrap',
-                                color: '#444',
-                                marginTop: '0.2rem',
-                            }}
-                        >
+                        <div className="history-code">
                             {r.code.slice(0, 60)}
                             {r.code.length > 60 ? '…' : ''}
                         </div>
 
                         {(r.error || r.stdout) && (
-                            <div
-                                style={{
-                                    color: r.error ? 'crimson' : '#333',
-                                    marginTop: '0.2rem',
-                                    fontSize: '0.9em',
-                                    whiteSpace: 'pre-wrap',
-                                }}
-                            >
+                            <div className={`history-output ${r.error ? 'error' : ''}`}>
                                 {(r.error || r.stdout).slice(0, 80)}
                             </div>
                         )}
 
                         {onRestore && (
                             <button
+                                className="history-restore"
                                 onClick={() => onRestore(r)}
-                                style={{ marginTop: '0.3rem', fontSize: '0.85em' }}
                             >
                                 Восстановить код
                             </button>
