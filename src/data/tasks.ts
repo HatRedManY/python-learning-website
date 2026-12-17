@@ -21,6 +21,7 @@ import fileTransformWordsValidator from './validators/file-transform-words.py?ra
 import scalesCliValidator from './validators/scales-classes-cli.py?raw';
 import pyqtInputButtonValidator from './validators/pyqt-input-button.py?raw';
 import pyqtControlsValidator from './validators/pyqt-controls.py?raw';
+import pyqtMessageBoxValidator from './validators/pyqt-messagebox.py?raw';
 
 export const tasks: Task[] = [
     {
@@ -494,6 +495,56 @@ window.show()
 app.exec()`,
         packages: ['pyqt6-stub'],
         validator: pyqtInputButtonValidator,
+    },
+    {
+        id: 'pyqt-messagebox',
+        title: 'PyQt6: диалоговое окно QMessageBox',
+        description:
+            'По нажатию кнопки открывайте QMessageBox с вариантами Yes, No, Ignore, Ok. В зависимости от выбора выводите в QLabel «Да», «Нет», «OK» или «Игнор =(».',
+        starterCode: `from PyQt6.QtWidgets import QApplication, QMainWindow, QVBoxLayout, QWidget, QPushButton, QLabel, QMessageBox
+import sys
+
+class MainWindow(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("Приложение")
+        self.label = QLabel()
+        self.button = QPushButton("Кнопка")
+        self.button.clicked.connect(self.button_clicked)
+        layout = QVBoxLayout()
+        layout.addWidget(self.button)
+        layout.addWidget(self.label)
+        container = QWidget()
+        container.setLayout(layout)
+        self.setCentralWidget(container)
+
+    def button_clicked(self):
+        message_box = QMessageBox(self)
+        message_box.setWindowTitle("Диалог")
+        message_box.setText("СБРОСИТЬ БОМБЫ НА АМЕРИКУ???")
+        message_box.setStandardButtons(
+            QMessageBox.StandardButton.Yes
+            | QMessageBox.StandardButton.No
+            | QMessageBox.StandardButton.Ignore
+            | QMessageBox.StandardButton.Ok
+        )
+        button = message_box.exec()
+        if button == QMessageBox.StandardButton.Yes:
+            self.label.setText("Да")
+        elif button == QMessageBox.StandardButton.No:
+            self.label.setText("Нет")
+        elif button == QMessageBox.StandardButton.Ok:
+            self.label.setText("OK")
+        else:
+            self.label.setText("Игнор =(")
+        message_box.show()
+
+app = QApplication(sys.argv)
+window = MainWindow()
+window.show()
+app.exec()`,
+        packages: ['pyqt6-stub'],
+        validator: pyqtMessageBoxValidator,
     },
     {
         id: 'pyqt-controls',
