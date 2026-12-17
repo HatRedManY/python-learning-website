@@ -1,9 +1,17 @@
+import { Check, X } from 'lucide-react';
 import type { RunRecord } from '../lib/history';
 
 type Props = {
     records: RunRecord[];
     onClear?: () => void;
     onRestore?: (record: RunRecord) => void;
+};
+
+const iconProps = {
+    size: 16,
+    strokeWidth: 3.5,
+    strokeLinecap: 'square' as const,
+    strokeLinejoin: 'miter' as const,
 };
 
 export function HistoryPanel({ records, onClear, onRestore }: Props) {
@@ -24,7 +32,9 @@ export function HistoryPanel({ records, onClear, onRestore }: Props) {
                 {records.map((r) => (
                     <li key={r.id} className="history-item">
                         <div className="history-row">
-                            <span>{r.passed ? '✅' : '❌'}</span>
+                            <span className="history-mark">
+                                {r.passed ? <Check {...iconProps} /> : <X {...iconProps} />}
+                            </span>
                             <span className="history-time">
                                 {new Date(r.timestamp).toLocaleTimeString()}
                             </span>

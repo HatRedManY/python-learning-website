@@ -1,12 +1,20 @@
 import { useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { python } from '@codemirror/lang-python';
+import { Play, Ban } from 'lucide-react';
 import { usePythonWorker } from './PythonWorkerContext';
 
 type Props = {
     starterCode: string;
     output: string;
     caption?: string;
+};
+
+const iconProps = {
+    size: 16,
+    strokeWidth: 3.5,
+    strokeLinecap: 'square' as const,
+    strokeLinejoin: 'miter' as const,
 };
 
 export function InteractiveCodeBlock({ starterCode, output, caption }: Props) {
@@ -50,11 +58,13 @@ export function InteractiveCodeBlock({ starterCode, output, caption }: Props) {
 
             <div className="interactive-actions">
                 {!running ? (
-                    <button className="btn btn-primary" onClick={handleRun} disabled={!isReady}>
+                    <button className="btn btn-sm" onClick={handleRun} disabled={!isReady}>
+                        <Play {...iconProps} />
                         {!isReady ? 'Загрузка...' : 'Запустить (Ctrl+Enter)'}
                     </button>
                 ) : (
-                    <button className="btn btn-danger" onClick={handleStop}>
+                    <button className="btn btn-danger btn-sm" onClick={handleStop}>
+                        <Ban {...iconProps} />
                         Остановить
                     </button>
                 )}

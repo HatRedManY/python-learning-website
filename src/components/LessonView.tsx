@@ -1,6 +1,7 @@
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
+import { ArrowRight } from 'lucide-react';
 import type { Lesson } from '../types';
 import 'highlight.js/styles/github.css';
 import { PythonWorkerProvider } from '../data/lessons/PythonWorkerContext';
@@ -59,7 +60,13 @@ export function LessonView({ lesson, onGoToTask }: Props) {
 
                 {lesson.relatedTaskId && onGoToTask && (
                     <button className="btn btn-primary" onClick={onGoToTask}>
-                        Перейти к заданию →
+                        Перейти к заданию
+                        <ArrowRight
+                            size={20}
+                            strokeWidth={3.5}
+                            strokeLinecap="square"
+                            strokeLinejoin="miter"
+                        />
                     </button>
                 )}
             </div>
