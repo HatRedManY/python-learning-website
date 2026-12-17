@@ -9,6 +9,7 @@ import numpyOpsValidator from './validators/numpy-operations.py?raw';
 import numpyTransformValidator from './validators/numpy-transform.py?raw';
 import scalesValidator from './validators/scales-classes.py?raw';
 import numberTransformValidator from './validators/number-transform.py?raw';
+import stringPunctuationValidator from './validators/string-punctuation.py?raw';
 
 export const tasks: Task[] = [
     {
@@ -196,5 +197,19 @@ last_digit = int(number[length])
 `,
         stdin: '12.4\n',
         validator: numberTransformValidator,
+    },
+    {
+        id: 'string-without-punctuation',
+        title: 'Строка без знаков пунктуации',
+        description:
+            'Определите функцию transformation(line), которая возвращает строку без символов из набора: , . ! ? " - : ; . Считайте строку из stdin и выведите результат работы функции.',
+        starterCode: `def transformation(line):
+    # верните строку без знаков пунктуации
+    return line
+
+string = input()
+print(transformation(line=string))`,
+        stdin: 'Привет, мир! Как дела?\n',
+        validator: stringPunctuationValidator,
     },
 ];
