@@ -11,6 +11,7 @@ import scalesValidator from './validators/scales-classes.py?raw';
 import numberTransformValidator from './validators/number-transform.py?raw';
 import stringPunctuationValidator from './validators/string-punctuation.py?raw';
 import matrixSumSquaresValidator from './validators/matrix-sum-squares.py?raw';
+import pyplotLineValidator from './validators/pyplot-line.py?raw';
 
 export const tasks: Task[] = [
     {
@@ -230,5 +231,25 @@ for _ in range(rows):
 # вычислите сумму квадратов элементов и выведите её`,
         stdin: '2\n2\n1\n2\n3\n4\n',
         validator: matrixSumSquaresValidator,
+    },
+    {
+        id: 'pyplot-line',
+        title: 'График функции (Pyplot)',
+        description:
+            'Постройте линейный график функции y = x² для x от -5 до 5 с помощью matplotlib.pyplot. Добавьте заголовок и подписи осей.',
+        starterCode: `import matplotlib.pyplot as plt
+
+x = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5]
+y = [v ** 2 for v in x]
+
+# Постройте график, добавьте заголовок и подписи осей
+plt.plot(x, y)
+plt.title("График y = x^2")
+plt.xlabel("x")
+plt.ylabel("y")
+plt.grid(True)
+`,
+        packages: ['matplotlib'],
+        validator: pyplotLineValidator,
     },
 ];
