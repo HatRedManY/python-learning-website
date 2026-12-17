@@ -164,4 +164,22 @@ print(list_numbers)`,
             },
         ],
     },
+    {
+        id: 'unique-chars-dict',
+        title: 'Подсчёт уникальных символов',
+        description:
+            'Считайте строку. Посчитайте, сколько раз встречается каждый символ, и выведите словарь {символ: количество} в порядке первого появления символов.',
+        starterCode: `string = input()
+# посчитайте количество каждого символа и выведите словарь
+print({})`,
+        stdin: 'abracadabra\n',
+        checks: [
+            {
+                type: 'output',
+                expectedStdout:
+                    '{= dict((ch, stdin[0].count(ch)) for ch in dict.fromkeys(stdin[0]))}',
+                comparison: 'trim',
+            },
+        ],
+    },
 ];
