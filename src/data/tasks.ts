@@ -8,6 +8,7 @@ import numpyReshapeValidator from './validators/numpy-reshape.py?raw';
 import numpyOpsValidator from './validators/numpy-operations.py?raw';
 import numpyTransformValidator from './validators/numpy-transform.py?raw';
 import scalesValidator from './validators/scales-classes.py?raw';
+import numberTransformValidator from './validators/number-transform.py?raw';
 
 export const tasks: Task[] = [
     {
@@ -181,5 +182,19 @@ print({})`,
                 comparison: 'trim',
             },
         ],
+    },
+    {
+        id: 'number-transform',
+        title: 'Преобразование числа',
+        description:
+            'Считайте вещественное число. В цикле while берите последнюю цифру числа, умножайте число без последней цифры на эту цифру, округляйте результат до количества знаков после запятой, равного длине строки числа минус один, и продолжайте, пока последняя цифра не станет нулём. Выведите каждое новое число на новой строке.',
+        starterCode: `number = str(float(input()))
+length = len(number) - 1
+last_digit = int(number[length])
+
+# TODO: реализуйте цикл while и преобразование
+`,
+        stdin: '12.4\n',
+        validator: numberTransformValidator,
     },
 ];
