@@ -13,6 +13,7 @@ import stringPunctuationValidator from './validators/string-punctuation.py?raw';
 import matrixSumSquaresValidator from './validators/matrix-sum-squares.py?raw';
 import pyplotLineValidator from './validators/pyplot-line.py?raw';
 import pyplotBarValidator from './validators/pyplot-bar.py?raw';
+import pyplotScatterValidator from './validators/pyplot-scatter.py?raw';
 
 export const tasks: Task[] = [
     {
@@ -235,7 +236,7 @@ for _ in range(rows):
     },
     {
         id: 'pyplot-line',
-        title: 'График функции (Pyplot)',
+        title: 'График функции',
         description:
             'Постройте линейный график функции y = x² для x от -5 до 5 с помощью matplotlib.pyplot. Добавьте заголовок и подписи осей.',
         starterCode: `import matplotlib.pyplot as plt
@@ -255,7 +256,7 @@ plt.grid(True)
     },
     {
         id: 'pyplot-bar',
-        title: 'Столбчатая диаграмма (Pyplot)',
+        title: 'Столбчатая диаграмма',
         description:
             'Постройте столбчатую диаграмму продаж по месяцам (Янв, Фев, Мар, Апр, Май) с помощью plt.bar(). Добавьте заголовок и подписи осей.',
         starterCode: `import matplotlib.pyplot as plt
@@ -271,5 +272,25 @@ plt.ylabel("Продажи")
 `,
         packages: ['matplotlib'],
         validator: pyplotBarValidator,
+    },
+    {
+        id: 'pyplot-scatter',
+        title: 'Диаграмма рассеяния (Pyplot)',
+        description:
+            'Постройте диаграмму рассеяния (scatter) для заданных пар (x, y), добавьте заголовок и включите сетку.',
+        starterCode: `import matplotlib.pyplot as plt
+
+x = [1, 2, 3, 4, 5, 6, 7, 8]
+y = [2, 5, 3, 8, 7, 9, 11, 14]
+
+# Постройте scatter-график, добавьте заголовок и сетку
+plt.scatter(x, y)
+plt.title("Диаграмма рассеяния")
+plt.xlabel("x")
+plt.ylabel("y")
+plt.grid(True)
+`,
+        packages: ['matplotlib'],
+        validator: pyplotScatterValidator,
     },
 ];
