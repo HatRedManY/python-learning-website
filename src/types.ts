@@ -22,6 +22,8 @@ export type Check =
 
 export type CustomVerdict = { passed: boolean; message?: string };
 
+export type ImageResult = { label: string; base64: string };
+
 export type Task = {
     id: string;
     title: string;
@@ -30,6 +32,8 @@ export type Task = {
     checks?: Check[];
     validator?: string;
     stdin?: string;
+    packages?: string[];
+    sampleImage?: string;
 };
 
 export type LessonBlock =

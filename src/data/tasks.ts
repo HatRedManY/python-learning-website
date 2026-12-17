@@ -1,6 +1,12 @@
 import type { Task } from '../types';
 import sumLoopValidator from './validators/sum-loop.py?raw';
 import defineAddValidator from './validators/define-add.py?raw';
+import pillowSizeValidator from './validators/pillow-size.py?raw';
+import pillowMirrorValidator from './validators/pillow-mirror.py?raw';
+import pillowInvertValidator from './validators/pillow-invert.py?raw';
+import numpyReshapeValidator from './validators/numpy-reshape.py?raw';
+import numpyOpsValidator from './validators/numpy-operations.py?raw';
+import numpyTransformValidator from './validators/numpy-transform.py?raw';
 
 export const tasks: Task[] = [
     {
@@ -39,5 +45,56 @@ export const tasks: Task[] = [
         starterCode: 'name = input()\nprint(f"Привет, {name}!")',
         stdin: 'Аня\n',
         checks: [{ type: 'output', expectedStdout: '{*}Привет, {stdin:0}!', comparison: 'trim' }],
+    },
+    {
+        id: 'pillow-size',
+        title: 'Размер изображения',
+        description: 'Откройте изображение /tmp/input.png с помощью Pillow и выведите в консоль его размер (ширину и высоту).',
+        starterCode: 'from PIL import Image\n\n# Откройте изображение\nimg = Image.open("/tmp/input.png")\n# Выведите размер\nprint(img.size)',
+        packages: ['pillow'],
+        sampleImage: '/samples/input.png',
+        validator: pillowSizeValidator,
+    },
+    {
+        id: 'pillow-mirror',
+        title: 'Отражение изображения',
+        description: 'Откройте /tmp/input.png, отразите его слева направо и сохраните результат в /tmp/result.png.',
+        starterCode: 'from PIL import Image, ImageOps\n\nimg = Image.open("/tmp/input.png")\n# Отразите изображение\nresult = ImageOps.mirror(img)\nresult.save("/tmp/result.png")',
+        packages: ['pillow'],
+        sampleImage: '/samples/input.png',
+        validator: pillowMirrorValidator,
+    },
+    {
+        id: 'pillow-invert',
+        title: 'Негатив изображения',
+        description: 'Откройте /tmp/input.png, сделайте негатив изображения и сохраните результат в /tmp/result.png.',
+        starterCode: 'from PIL import Image, ImageOps\n\nimg = Image.open("/tmp/input.png")\n# Сделайте негатив\nresult = ImageOps.invert(img.convert("RGB"))\nresult.save("/tmp/result.png")',
+        packages: ['pillow'],
+        sampleImage: '/samples/input.png',
+        validator: pillowInvertValidator,
+    },
+    {
+        id: 'numpy-reshape',
+        title: 'Массив 10x10',
+        description: 'Создайте массив из 100 случайных чисел с помощью numpy, преобразуйте его форму в 10x10 и выведите.',
+        starterCode: 'import numpy as np\n\n# Создайте массив и преобразуйте форму\nA = np.random.randint(1, 100, 100).reshape(10, 10)\nprint(A)',
+        packages: ['numpy'],
+        validator: numpyReshapeValidator,
+    },
+    {
+        id: 'numpy-operations',
+        title: 'Операции с массивами',
+        description: 'Создайте два двумерных массива A и B, заполните случайными числами от 1 до 100. Выведите A+B, A-B, A**2, A-100.',
+        starterCode: 'import numpy as np\n\n# Создайте массивы A и B\nA = np.random.randint(1, 101, (5, 5))\nB = np.random.randint(1, 101, (5, 5))\n# Выведите результаты\nprint(A + B)\nprint(A - B)\nprint(A ** 2)\nprint(A - 100)',
+        packages: ['numpy'],
+        validator: numpyOpsValidator,
+    },
+    {
+        id: 'numpy-transform',
+        title: 'Преобразования массива',
+        description: 'Создайте двумерный массив A из 100 случайных чисел. Выполните транспонирование, сортировку по строкам и по столбцам, используя методы numpy.',
+        starterCode: 'import numpy as np\n\nA = np.random.randint(1, 100, (10, 10))\n# Транспонирование\nprint(A.T)\n# Сортировка по строкам\nprint(np.sort(A, axis=1))\n# Сортировка по столбцам\nprint(np.sort(A, axis=0))',
+        packages: ['numpy'],
+        validator: numpyTransformValidator,
     },
 ];

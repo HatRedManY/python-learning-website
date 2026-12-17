@@ -4,7 +4,7 @@ import { python } from '@codemirror/lang-python';
 import './App.css';
 import { tasks } from './data/tasks';
 import { checkTask, type CheckResult, type PythonCheckResults } from './lib/checkTask';
-import type { CustomVerdict } from './types';
+import type { CustomVerdict, ImageResult } from './types';
 import { LessonView } from './components/LessonView';
 import { HistoryPanel } from './components/HistoryPanel';
 import {
@@ -37,6 +37,7 @@ type WorkerMessage =
         error?: string;
         pyResults: PythonCheckResults;
         customVerdict?: CustomVerdict | null;
+        images?: ImageResult[];
     };
 
 type Status = 'idle' | 'pass' | 'fail';
@@ -54,6 +55,7 @@ function App() {
         loadCompletedTasks(),
     );
     const [history, setHistory] = useState(() => loadHistory());
+    const [resultImages, setResultImages] = useState<ImageResult[]>([]);
 
     const [code, setCode] = useState(tasks[0].starterCode);
     const [stdin, setStdin] = useState(tasks[0].stdin ?? '');
@@ -115,6 +117,7 @@ function App() {
                 clearTimer();
                 setIsRunning(false);
                 setOutput(message.stdout || '(нет вывода)');
+                setResultImages(message.images ?? []);
 
                 if (!message.success) {
                     setStatus('fail');
@@ -251,6 +254,7 @@ function App() {
         setOutput('');
         setStatus('idle');
         setFailures([]);
+        setResultImages([]);
     }, [taskIndex]);
 
     const runCode = () => {
@@ -259,6 +263,7 @@ function App() {
         setOutput('Выполнение...');
         setStatus('idle');
         setFailures([]);
+        setResultImages([]);
 
         timeoutRef.current = window.setTimeout(() => {
             restartWorker('Превышено время выполнения (5 секунд)');
@@ -270,6 +275,7 @@ function App() {
             checks: currentTask.checks ?? [],
             validator: currentTask.validator,
             stdin,
+            packages: currentTask.packages ?? [],
         });
     };
 
@@ -344,6 +350,16 @@ function App() {
                         </h2>
                         <h3>{currentTask.title}</h3>
                         <p>{currentTask.description}</p>
+
+                        {currentTask.sampleImage && (
+                            <div style={{ marginTop: '0.75rem' }}>
+                                <img
+                                    src={currentTask.sampleImage}
+                                    alt="Исходное изображение"
+                                    style={{ maxWidth: '100%', border: '1px solid #ccc' }}
+                                />
+                            </div>
+                        )}
 
                         <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem' }}>
                             <button onClick={prevTask} disabled={tasks.length < 2}>
@@ -498,6 +514,26 @@ function App() {
                                             <li key={i}>{f.message}</li>
                                         ))}
                                     </ul>
+                                </div>
+                            )}
+
+                            {resultImages.length > 0 && (
+                                <div style={{ marginTop: '1rem' }}>
+                                    <h4>Изображения</h4>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
+                                        {resultImages.map((img, i) => (
+                                            <figure key={i} style={{ margin: 0 }}>
+                                                <img
+                                                    src={`data:image/png;base64,${img.base64}`}
+                                                    alt={img.label}
+                                                    style={{ maxWidth: 240, border: '1px solid #ccc' }}
+                                                />
+                                                <figcaption style={{ fontSize: '0.8em', color: '#666' }}>
+                                                    {img.label}
+                                                </figcaption>
+                                            </figure>
+                                        ))}
+                                    </div>
                                 </div>
                             )}
 

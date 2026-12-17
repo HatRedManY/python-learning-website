@@ -4,6 +4,7 @@ type PyodideInstance = {
     setStderr: (opts: { write: (buffer: Uint8Array) => number }) => void;
     setStdin: (opts: { stdin: () => string | null }) => void;
     loadPackage: (pkg: string) => Promise<void>;
+    FS: { writeFile: (path: string, data: Uint8Array) => void };
 };
 
 type Check =
@@ -17,6 +18,7 @@ type Check =
 type AstResult = { nodes: string[]; literals?: unknown[]; error?: string };
 type FunctionResult = { cases: { ok: boolean; value?: unknown; error?: string }[] };
 type CustomVerdict = { passed: boolean; message?: string };
+type ImageResult = { label: string; base64: string };
 
 const PYODIDE_URL = '/pyodide/';
 const decoder = new TextDecoder();
@@ -42,7 +44,7 @@ async function initPyodide() {
 const pyodideReadyPromise = initPyodide();
 
 type IncomingMessage =
-    | { type: 'run'; code: string; checks?: Check[]; validator?: string; stdin?: string }
+    | { type: 'run'; code: string; checks?: Check[]; validator?: string; stdin?: string; packages?: string[] }
     | { type: 'run-interactive'; requestId: number; code: string; kind: 'stdout' | 'image' | 'plot' };
 
 function toB64(s: string): string {
@@ -73,6 +75,36 @@ function setupStdin(stdinString: string) {
             return null;
         },
     });
+}
+
+async function collectImages(): Promise<ImageResult[]> {
+    try {
+        const script = `
+import base64, glob, io, json
+from PIL import Image
+_imgs = []
+for _path in sorted(glob.glob('/tmp/*.png') + glob.glob('/tmp/*.jpg')):
+    if _path == '/tmp/input.png':
+        continue
+    try:
+        _im = Image.open(_path)
+        _buf = io.BytesIO()
+        _im.save(_buf, format='PNG')
+        _imgs.append({'label': _path, 'base64': base64.b64encode(_buf.getvalue()).decode()})
+    except Exception:
+        pass
+for _name, _val in list(globals().items()):
+    if isinstance(_val, Image.Image):
+        _buf = io.BytesIO()
+        _val.save(_buf, format='PNG')
+        _imgs.append({'label': _name, 'base64': base64.b64encode(_buf.getvalue()).decode()})
+json.dumps(_imgs)
+`;
+        const raw = await pyodide!.runPythonAsync(script);
+        return JSON.parse(String(raw)) as ImageResult[];
+    } catch {
+        return [];
+    }
 }
 
 function buildValidatorScript(code: string, checks: Check[], stdin: string): string {
@@ -210,6 +242,7 @@ self.onmessage = async (event: MessageEvent<IncomingMessage>) => {
                 error: 'Pyodide не загружен.',
                 pyResults: { ast: {}, function: {} },
                 customVerdict: null,
+                images: [],
             });
         } else if (data.type === 'run-interactive') {
             self.postMessage({
@@ -308,13 +341,43 @@ json.dumps(_r)
     }
 
     if (data.type === 'run') {
-        const { code, checks = [], validator, stdin = '' } = data;
+        const { code, checks = [], validator, stdin = '', packages = [] } = data;
+
+        for (const pkg of packages) {
+            await pyodide.loadPackage(pkg);
+        }
+
+        if (packages.includes('pillow')) {
+            await pyodide.runPythonAsync("import os; os.makedirs('/tmp', exist_ok=True)");
+            try {
+                const resp = await fetch('/samples/input.png');
+                if (resp.ok) {
+                    const buf = new Uint8Array(await resp.arrayBuffer());
+                    pyodide.FS.writeFile('/tmp/input.png', buf);
+                }
+            } catch {
+                // fallback ниже
+            }
+            await pyodide.runPythonAsync(`
+import os
+from PIL import Image
+if not os.path.exists('/tmp/input.png'):
+    Image.new('RGB', (120, 80), 'blue').save('/tmp/input.png')
+def _patched_show(self, title=None):
+    n = 1
+    while os.path.exists(f'/tmp/showed_{n}.png'):
+        n += 1
+    self.save(f'/tmp/showed_{n}.png')
+Image.Image.show = _patched_show
+`);
+        }
 
         setupStdin(stdin);
 
         if (validator) {
             try {
                 const r = await runWithValidator(code, validator);
+                const images = await collectImages();
                 self.postMessage({
                     type: 'result',
                     success: r.execError === null,
@@ -323,6 +386,7 @@ json.dumps(_r)
                     error: r.execError ?? undefined,
                     pyResults: { ast: {}, function: {} },
                     customVerdict: r.verdict,
+                    images,
                 });
             } catch (err) {
                 self.postMessage({
@@ -333,6 +397,7 @@ json.dumps(_r)
                     error: err instanceof Error ? err.message : String(err),
                     pyResults: { ast: {}, function: {} },
                     customVerdict: null,
+                    images: [],
                 });
             }
             return;
@@ -346,6 +411,7 @@ json.dumps(_r)
         try {
             await pyodide.runPythonAsync(code);
         } catch (error) {
+            const images = await collectImages();
             self.postMessage({
                 type: 'result',
                 success: false,
@@ -354,6 +420,7 @@ json.dumps(_r)
                 error: error instanceof Error ? error.message : String(error),
                 pyResults: { ast: {}, function: {} },
                 customVerdict: null,
+                images,
             });
             return;
         }
@@ -381,6 +448,8 @@ json.dumps(_r)
             }
         }
 
+        const images = await collectImages();
+
         self.postMessage({
             type: 'result',
             success: true,
@@ -388,6 +457,7 @@ json.dumps(_r)
             stderr,
             pyResults,
             customVerdict: null,
+            images,
         });
     }
 };
