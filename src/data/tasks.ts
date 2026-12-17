@@ -20,6 +20,7 @@ import fileContainsValidator from './validators/file-contains.py?raw';
 import fileTransformWordsValidator from './validators/file-transform-words.py?raw';
 import scalesCliValidator from './validators/scales-classes-cli.py?raw';
 import pyqtInputButtonValidator from './validators/pyqt-input-button.py?raw';
+import pyqtControlsValidator from './validators/pyqt-controls.py?raw';
 
 export const tasks: Task[] = [
     {
@@ -493,5 +494,47 @@ window.show()
 app.exec()`,
         packages: ['pyqt6-stub'],
         validator: pyqtInputButtonValidator,
+    },
+    {
+        id: 'pyqt-controls',
+        title: 'PyQt6: чекбокс, радиокнопка и слайдер',
+        description:
+            'Создайте окно с QCheckBox, QRadioButton и QSlider. При изменении любого из элементов печатайте в консоль его состояние или значение.',
+        starterCode: `from PyQt6.QtWidgets import QApplication, QMainWindow, QVBoxLayout, QWidget, QCheckBox, QRadioButton, QSlider
+import sys
+
+class MainWindow(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("Приложение")
+        self.check = QCheckBox("Галочка")
+        self.radio = QRadioButton("Кругляшок")
+        self.slider = QSlider()
+        self.check.stateChanged.connect(self.state)
+        self.radio.toggled.connect(self.state)
+        self.slider.valueChanged.connect(self.state)
+        layout = QVBoxLayout()
+        layout.addWidget(self.check)
+        layout.addWidget(self.radio)
+        layout.addWidget(self.slider)
+        container = QWidget()
+        container.setLayout(layout)
+        self.setCentralWidget(container)
+
+    def state(self):
+        state = self.sender()
+        if state == self.check:
+            print("Галочка нажата -", state.isChecked())
+        elif state == self.radio:
+            print("Круглящок нажат -", state.isChecked())
+        elif state == self.slider:
+            print("Положение слайдера -", state.value())
+
+app = QApplication(sys.argv)
+window = MainWindow()
+window.show()
+app.exec()`,
+        packages: ['pyqt6-stub'],
+        validator: pyqtControlsValidator,
     },
 ];
