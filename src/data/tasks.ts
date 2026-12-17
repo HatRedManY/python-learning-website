@@ -19,6 +19,7 @@ import fileWriteNValidator from './validators/file-write-n.py?raw';
 import fileContainsValidator from './validators/file-contains.py?raw';
 import fileTransformWordsValidator from './validators/file-transform-words.py?raw';
 import scalesCliValidator from './validators/scales-classes-cli.py?raw';
+import pyqtInputButtonValidator from './validators/pyqt-input-button.py?raw';
 
 export const tasks: Task[] = [
     {
@@ -458,5 +459,39 @@ while True:
             return parts.join('\n') + '\n';
         })(),
         validator: scalesCliValidator,
+    },
+    {
+        id: 'pyqt-input-button',
+        title: 'PyQt6: поле ввода и кнопка',
+        description:
+            'Создайте окно с QLineEdit, QPushButton и QLabel. По нажатию кнопки текст метки должен заменяться на текст из поля ввода.',
+        starterCode: `from PyQt6.QtWidgets import QApplication, QMainWindow, QVBoxLayout, QWidget, QPushButton, QLabel, QLineEdit
+import sys
+
+class MainWindow(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("Приложение")
+        self.label = QLabel("Текстовое поле")
+        self.input = QLineEdit("Поле для ввода")
+        self.button = QPushButton("Кнопка")
+        self.button.clicked.connect(self.button_clicked)
+        layout = QVBoxLayout()
+        layout.addWidget(self.button)
+        layout.addWidget(self.input)
+        layout.addWidget(self.label)
+        container = QWidget()
+        container.setLayout(layout)
+        self.setCentralWidget(container)
+
+    def button_clicked(self):
+        self.label.setText(self.input.text())
+
+app = QApplication(sys.argv)
+window = MainWindow()
+window.show()
+app.exec()`,
+        packages: ['pyqt6-stub'],
+        validator: pyqtInputButtonValidator,
     },
 ];
