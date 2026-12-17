@@ -18,6 +18,7 @@ import pyplotSubplotsValidator from './validators/pyplot-subplots.py?raw';
 import fileWriteNValidator from './validators/file-write-n.py?raw';
 import fileContainsValidator from './validators/file-contains.py?raw';
 import fileTransformWordsValidator from './validators/file-transform-words.py?raw';
+import scalesCliValidator from './validators/scales-classes-cli.py?raw';
 
 export const tasks: Task[] = [
     {
@@ -375,5 +376,87 @@ with open('text_file2.txt', 'r') as orig_file:
                 word = ''`,
         sampleFiles: { 'text_file2.txt': 'hello, world! python\n' },
         validator: fileTransformWordsValidator,
+    },
+    {
+        id: 'scales-classes-cli',
+        title: 'Весы, Гиря и Предмет',
+        description:
+            'Реализуйте классы Weight, Item и Scales и консольный интерфейс добавления/удаления гирь. При совпадении суммарного веса гирь и веса Предмета выведите вес и завершите программу.',
+        starterCode: `import random
+
+class Weight:
+    def __init__(self, mass):
+        self.mass = mass
+    def get_mass(self):
+        return self.mass
+    def __repr__(self):
+        return str(self.mass)
+
+class Item:
+    def __init__(self):
+        self.mass = random.randrange(1, 100)
+    def get_mass(self):
+        return self.mass
+    def __repr__(self):
+        return str(self.mass)
+
+class Scales:
+    def __init__(self):
+        self.weights = []
+        self.item = Item()
+    def add_weight(self, weight_mass):
+        self.weights.append(Weight(weight_mass))
+    def del_weight(self, index):
+        if index < len(self.weights):
+            self.weights.pop(index)
+        else:
+            print("Введён некорректный индекс\\n")
+    def check_is_equal(self):
+        sum_weights = sum(i.get_mass() for i in self.weights)
+        print("Текущие гири:")
+        for i in range(len(self.weights)):
+            print(i, ": ", self.weights[i], " кг", sep="")
+        if sum_weights > self.item.get_mass():
+            print("Суммарный вес гирь больше веса предмета\\n")
+        elif sum_weights < self.item.get_mass():
+            print("Суммарный вес гирь меньше веса предмета\\n")
+        else:
+            print("Вы нашли вес предмета!\\nПредмет весит", self.item.get_mass(), "кг\\n")
+            exit(0)
+
+scales = Scales()
+while True:
+    command = input("[1] - добавить гирю\\n[2] - удалить гирю\\n")
+    if command.isdigit():
+        command = int(command)
+        if command == 1:
+            input_weight = input("Введите следующий вес гири: 1, 2, 5, 10, 20 или 50 кг\\n")
+            if input_weight.isdigit():
+                input_weight = int(input_weight)
+                if input_weight in (1, 2, 5, 10, 20, 50):
+                    scales.add_weight(input_weight)
+                else:
+                    print("Введён некорректный вес гири\\n")
+            else:
+                print("Введён некорректный тип данных\\n")
+        elif command == 2:
+            input_index = input("Введите индекс гири для удаления\\n")
+            if input_index.isdigit():
+                scales.del_weight(int(input_index))
+            else:
+                print("Введён некорректный тип данных\\n")
+        else:
+            print("Введёна некорректная комманда\\n")
+    else:
+        print("Введён некорректный тип данных\\n")
+    scales.check_is_equal()`,
+        stdin: (() => {
+            const parts: string[] = [];
+            for (let i = 0; i < 99; i++) {
+                parts.push('1', '1');
+            }
+            return parts.join('\n') + '\n';
+        })(),
+        validator: scalesCliValidator,
     },
 ];
