@@ -7,6 +7,7 @@ import pillowInvertValidator from './validators/pillow-invert.py?raw';
 import numpyReshapeValidator from './validators/numpy-reshape.py?raw';
 import numpyOpsValidator from './validators/numpy-operations.py?raw';
 import numpyTransformValidator from './validators/numpy-transform.py?raw';
+import scalesValidator from './validators/scales-classes.py?raw';
 
 export const tasks: Task[] = [
     {
@@ -96,5 +97,53 @@ export const tasks: Task[] = [
         starterCode: 'import numpy as np\n\nA = np.random.randint(1, 100, (10, 10))\n# Транспонирование\nprint(A.T)\n# Сортировка по строкам\nprint(np.sort(A, axis=1))\n# Сортировка по столбцам\nprint(np.sort(A, axis=0))',
         packages: ['numpy'],
         validator: numpyTransformValidator,
+    },
+    {
+        id: 'scales-classes',
+        title: 'Весы, Гиря и Предмет',
+        description:
+            'Создайте классы «Весы», «Гиря» и «Предмет». Гиря принимает вес в конструкторе, Предмет получает случайный вес от 1 до 100. Весы хранят список гирь и экземпляр Предмета. Реализуйте консольный интерфейс добавления/удаления гирь; при совпадении суммарного веса гирь с весом Предмета выведите вес Предмета и завершите программу.',
+        starterCode: `import random
+
+class Гиря:
+    def __init__(self, weight):
+        self.weight = weight
+
+class Предмет:
+    def __init__(self):
+        self.weight = random.randint(1, 100)
+
+class Весы:
+    def __init__(self):
+        self.weights = []
+        self.item = Предмет()
+
+    def total_weight(self):
+        return sum(w.weight for w in self.weights)
+
+scales = Весы()
+
+while True:
+    if scales.total_weight() == scales.item.weight:
+        print(scales.item.weight)
+        break
+
+    try:
+        cmd = input("Введите вес гири (+ добавить, - убрать): ")
+    except EOFError:
+        break
+
+    val = int(cmd)
+    if val > 0:
+        scales.weights.append(Гиря(val))
+    elif val < 0:
+        target = abs(val)
+        for i, w in enumerate(scales.weights):
+            if w.weight == target:
+                scales.weights.pop(i)
+                break
+`,
+        stdin: Array(100).fill('1').join('\n') + '\n',
+        validator: scalesValidator,
     },
 ];
