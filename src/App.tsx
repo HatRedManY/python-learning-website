@@ -1,33 +1,30 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import './App.css';
 import { tasks } from './data/tasks';
-import { checkTask, type CheckResult } from './lib/checkTask';
-import type { ImageResult } from './types';
 import { LessonView } from './components/LessonView';
 import { HomeView } from './components/HomeView';
 import { AppHeader, type Mode } from './components/AppHeader';
 import { Sidebar } from './components/Sidebar';
 import { TaskEditorPanel } from './components/TaskEditorPanel';
 import { OutputPanel } from './components/OutputPanel';
-import { loadTaskCode, markTaskCompleted, saveTaskCode } from './lib/progress';
+import { saveTaskCode } from './lib/progress';
 import {
-    addRunToHistory,
     clearHistory,
     loadHistory,
     type RunRecord,
 } from './lib/history';
 import { allLessons } from './data/lessons';
-import { usePythonWorker } from './hooks/usePythonWorker';
 import { useProgressSync } from './hooks/useProgressSync';
+import { useCurrentTask } from './hooks/useCurrentTask';
+import { useTaskRunner } from './hooks/useTaskRunner';
 import { restoreFromHistory } from './lib/restoreHistory';
-import type { WorkerResultMessage } from './lib/workerTypes';
-import { useCurrentTask, type Status } from './hooks/useCurrentTask';
 
 function App() {
     const [mode, setMode] = useState<Mode>('home');
     const [taskIndex, setTaskIndex] = useState(0);
     const [lessonIndex, setLessonIndex] = useState(0);
     const [history, setHistory] = useState(() => loadHistory());
+
     const currentTask = tasks[taskIndex];
 
     const {
@@ -45,131 +42,19 @@ function App() {
         setResultImages,
     } = useCurrentTask(currentTask);
 
-    const currentTaskRef = useRef(currentTask);
-    useEffect(() => {
-        currentTaskRef.current = currentTask;
-    }, [currentTask]);
-
-    const codeRef = useRef(code);
-    useEffect(() => {
-        codeRef.current = code;
-    }, [code]);
-
-    const stdinRef = useRef(stdin);
-    useEffect(() => {
-        stdinRef.current = stdin;
-    }, [stdin]);
-
     const { completedTasks, setCompletedTasks } = useProgressSync(code);
 
-    const handleWorkerResult = (message: WorkerResultMessage) => {
-        setOutput(message.stdout || '(нет вывода)');
-        setResultImages(message.images ?? []);
-
-        if (!message.success) {
-            setStatus('fail');
-            setFailures([{ type: 'output', passed: false, message: message.error }]);
-            setHistory(
-                addRunToHistory({
-                    code: codeRef.current,
-                    stdout: message.stdout ?? '',
-                    stderr: message.stderr ?? '',
-                    error: message.error,
-                    passed: false,
-                    taskId: currentTaskRef.current.id,
-                }),
-            );
-            return;
-        }
-
-        const task = currentTaskRef.current;
-        const results = checkTask(
-            task.checks ?? [],
-            message.stdout,
-            message.pyResults,
-            message.customVerdict,
-            stdinRef.current,
-        );
-        const allPassed = results.every((r) => r.passed);
-        setStatus(allPassed ? 'pass' : 'fail');
-        setFailures(results.filter((r) => !r.passed));
-
-        if (allPassed) {
-            setCompletedTasks(markTaskCompleted(task.id));
-        }
-
-        setHistory(
-            addRunToHistory({
-                code: codeRef.current,
-                stdout: message.stdout ?? '',
-                stderr: message.stderr ?? '',
-                passed: allPassed,
-                taskId: task.id,
-            }),
-        );
-    };
-
-    const handleInterrupted = (reason: string) => {
-        setStatus('fail');
-        setOutput('');
-        setFailures([{ type: 'output', passed: false, message: reason }]);
-        setHistory(
-            addRunToHistory({
-                code: codeRef.current,
-                stdout: '',
-                stderr: '',
-                error: reason,
-                passed: false,
-                taskId: currentTaskRef.current.id,
-            }),
-        );
-    };
-
-    const { isReady, isRunning, run, stop } = usePythonWorker({
-        onInitError: (message) => setOutput(`Ошибка Pyodide: ${message}`),
-        onResult: handleWorkerResult,
-        onWorkerError: (message) => setOutput(`Ошибка воркера: ${message}`),
-        onInterrupted: handleInterrupted,
+    const { isReady, isRunning, runCode, stopExecution } = useTaskRunner({
+        currentTask,
+        code,
+        stdin,
+        setOutput,
+        setStatus,
+        setFailures,
+        setResultImages,
+        setHistory,
+        setCompletedTasks,
     });
-
-    useEffect(() => {
-        const task = tasks[taskIndex];
-        const saved = loadTaskCode(task.id);
-        setCode(saved ?? task.starterCode);
-        setStdin(task.stdin ?? '');
-        setOutput('');
-        setStatus('idle');
-        setFailures([]);
-        setResultImages([]);
-    }, [taskIndex]);
-
-    const runCode = () => {
-        if (!isReady || isRunning) return;
-
-        setOutput('Выполнение...');
-        setStatus('idle');
-        setFailures([]);
-        setResultImages([]);
-
-        const timeoutMs = currentTask.packages?.includes('matplotlib') ? 20000 : 5000;
-
-        run({
-            payload: {
-                code,
-                checks: currentTask.checks ?? [],
-                validator: currentTask.validator,
-                stdin,
-                packages: currentTask.packages ?? [],
-                sampleFiles: currentTask.sampleFiles ?? {},
-            },
-            timeoutMs,
-            timeoutMessage: `Превышено время выполнения (${timeoutMs / 1000} секунд)`,
-        });
-    };
-
-    const stopExecution = () => {
-        stop('Выполнение остановлено пользователем');
-    };
 
     const handleRestoreFromHistory = (record: RunRecord) => {
         restoreFromHistory({
@@ -183,9 +68,9 @@ function App() {
                 setMode('tasks');
             },
             onSelectSameTask: () => setMode('tasks'),
-            onApplyOutput: (stdout, passed, error) => {
+            onApplyOutput: (stdoutText, passed, error) => {
                 setCode(record.code);
-                setOutput(stdout);
+                setOutput(stdoutText);
                 setStatus(passed ? 'pass' : 'fail');
                 setFailures(
                     passed
