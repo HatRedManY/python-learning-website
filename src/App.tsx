@@ -4,8 +4,8 @@ import { python } from '@codemirror/lang-python';
 import { Check, X, Square, Play, Ban } from 'lucide-react';
 import './App.css';
 import { tasks } from './data/tasks';
-import { checkTask, type CheckResult, type PythonCheckResults } from './lib/checkTask';
-import type { CustomVerdict, ImageResult } from './types';
+import { checkTask, type CheckResult} from './lib/checkTask';
+import type { ImageResult } from './types';
 import { LessonView } from './components/LessonView';
 import { HistoryPanel } from './components/HistoryPanel';
 import { HomeView } from './components/HomeView';
@@ -25,20 +25,7 @@ import {
 } from './lib/history';
 import { fetchRemoteProgress, pushRemoteProgress } from './lib/syncApi';
 import { allLessons } from './data/lessons';
-
-type WorkerMessage =
-    | { type: 'ready' }
-    | { type: 'error'; message: string }
-    | {
-        type: 'result';
-        success: boolean;
-        stdout: string;
-        stderr: string;
-        error?: string;
-        pyResults: PythonCheckResults;
-        customVerdict?: CustomVerdict | null;
-        images?: ImageResult[];
-    };
+import type { WorkerMessage } from './lib/workerTypes';
 
 type Status = 'idle' | 'pass' | 'fail';
 type Mode = 'home' | 'tasks' | 'lessons';
