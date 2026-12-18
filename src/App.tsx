@@ -6,6 +6,7 @@ import { HomeView } from './components/HomeView';
 import { AppHeader, type Mode } from './components/AppHeader';
 import { Sidebar } from './components/Sidebar';
 import { TasksWorkspace } from './components/TasksWorkspace';
+import { PlaygroundWorkspace } from './components/PlaygroundWorkspace';
 import { saveTaskCode } from './lib/progress';
 import {
     clearHistory,
@@ -113,6 +114,7 @@ function App() {
                             totalLessons={allLessons.length}
                             onStartTasks={() => setMode('tasks')}
                             onOpenLessons={() => setMode('lessons')}
+                            onOpenPlayground={() => setMode('playground')}
                         />
                     )}
 
@@ -144,14 +146,10 @@ function App() {
                     )}
 
                     {mode === 'playground' && (
-                        <section className="panel">
-                            <div className="panel-header">
-                                <h3 className="panel-title">Песочница</h3>
-                            </div>
-                            <div className="panel-body">
-                                <p>Раздел в разработке.</p>
-                            </div>
-                        </section>
+                        <PlaygroundWorkspace
+                            history={history}
+                            setHistory={setHistory}
+                        />
                     )}
                 </main>
             </div>
