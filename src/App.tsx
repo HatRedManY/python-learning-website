@@ -27,6 +27,7 @@ import { fetchRemoteProgress, pushRemoteProgress } from './lib/syncApi';
 
 import { workshopLesson } from './data/lessons/workshop';
 import { pillowLesson, pyplotLesson } from './data/lessons/media';
+import { stringsPracticeLesson } from './data/lessons/strings-practice';
 
 type WorkerMessage =
     | { type: 'ready' }
@@ -92,7 +93,12 @@ function App() {
 
     const hydratedRef = useRef(false);
 
-    const allLessons = [workshopLesson, pillowLesson, pyplotLesson];
+    const allLessons = [
+        workshopLesson,
+        stringsPracticeLesson,
+        pillowLesson,
+        pyplotLesson,
+    ];
 
     const clearTimer = () => {
         if (timeoutRef.current != null) {
