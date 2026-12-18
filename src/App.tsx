@@ -24,14 +24,7 @@ import {
     type RunRecord,
 } from './lib/history';
 import { fetchRemoteProgress, pushRemoteProgress } from './lib/syncApi';
-
-// import { workshopLesson } from './data/lessons/workshop';
-import { stringsPracticeLesson } from './data/lessons/strings-practice';
-import { filesLesson } from './data/lessons/files';
-import { classesLesson } from './data/lessons/classes';
-import { pillowLesson } from './data/lessons/pillow';
-import { numpyLesson } from './data/lessons/numpy';
-import { pyplotLesson } from './data/lessons/pyplot';
+import { allLessons } from './data/lessons';
 
 type WorkerMessage =
     | { type: 'ready' }
@@ -96,15 +89,6 @@ function App() {
     }, [stdin]);
 
     const hydratedRef = useRef(false);
-
-    const allLessons = [
-        stringsPracticeLesson,
-        filesLesson,
-        classesLesson,
-        pillowLesson,
-        numpyLesson,
-        pyplotLesson,
-    ];
 
     const clearTimer = () => {
         if (timeoutRef.current != null) {
