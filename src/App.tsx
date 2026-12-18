@@ -21,24 +21,30 @@ import { usePythonWorker } from './hooks/usePythonWorker';
 import { useProgressSync } from './hooks/useProgressSync';
 import { restoreFromHistory } from './lib/restoreHistory';
 import type { WorkerResultMessage } from './lib/workerTypes';
-
-type Status = 'idle' | 'pass' | 'fail';
+import { useCurrentTask, type Status } from './hooks/useCurrentTask';
 
 function App() {
     const [mode, setMode] = useState<Mode>('home');
     const [taskIndex, setTaskIndex] = useState(0);
     const [lessonIndex, setLessonIndex] = useState(0);
-
     const [history, setHistory] = useState(() => loadHistory());
-    const [resultImages, setResultImages] = useState<ImageResult[]>([]);
-
-    const [code, setCode] = useState(tasks[0].starterCode);
-    const [stdin, setStdin] = useState(tasks[0].stdin ?? '');
-    const [output, setOutput] = useState('');
-    const [status, setStatus] = useState<Status>('idle');
-    const [failures, setFailures] = useState<CheckResult[]>([]);
-
     const currentTask = tasks[taskIndex];
+
+    const {
+        code,
+        setCode,
+        stdin,
+        setStdin,
+        output,
+        setOutput,
+        status,
+        setStatus,
+        failures,
+        setFailures,
+        resultImages,
+        setResultImages,
+    } = useCurrentTask(currentTask);
+
     const currentTaskRef = useRef(currentTask);
     useEffect(() => {
         currentTaskRef.current = currentTask;
