@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { python } from '@codemirror/lang-python';
-import { Check, X, Play, Ban } from 'lucide-react';
+import { Check, X, Square, Play, Ban } from 'lucide-react';
 import './App.css';
 import { tasks } from './data/tasks';
-import { checkTask, type CheckResult} from './lib/checkTask';
+import { checkTask, type CheckResult } from './lib/checkTask';
 import type { ImageResult } from './types';
 import { LessonView } from './components/LessonView';
 import { HistoryPanel } from './components/HistoryPanel';
@@ -25,9 +25,9 @@ import {
 } from './lib/history';
 import { fetchRemoteProgress, pushRemoteProgress } from './lib/syncApi';
 import { allLessons } from './data/lessons';
-import type { WorkerMessage } from './lib/workerTypes';
 import { AppHeader, type Mode } from './components/AppHeader';
-import { Sidebar } from './components/Sidebar';
+import { usePythonWorker } from './hooks/usePythonWorker';
+import type { WorkerResultMessage } from './lib/workerTypes';
 
 type Status = 'idle' | 'pass' | 'fail';
 
@@ -39,9 +39,6 @@ const iconProps = {
 };
 
 function App() {
-    const workerRef = useRef<Worker | null>(null);
-    const timeoutRef = useRef<number | null>(null);
-
     const [mode, setMode] = useState<Mode>('home');
     const [taskIndex, setTaskIndex] = useState(0);
     const [lessonIndex, setLessonIndex] = useState(0);
@@ -57,8 +54,6 @@ function App() {
     const [output, setOutput] = useState('');
     const [status, setStatus] = useState<Status>('idle');
     const [failures, setFailures] = useState<CheckResult[]>([]);
-    const [isReady, setIsReady] = useState(false);
-    const [isRunning, setIsRunning] = useState(false);
 
     const currentTask = tasks[taskIndex];
     const currentTaskRef = useRef(currentTask);
@@ -78,127 +73,75 @@ function App() {
 
     const hydratedRef = useRef(false);
 
-    const clearTimer = () => {
-        if (timeoutRef.current != null) {
-            window.clearTimeout(timeoutRef.current);
-            timeoutRef.current = null;
-        }
-    };
+    const handleWorkerResult = (message: WorkerResultMessage) => {
+        setOutput(message.stdout || '(нет вывода)');
+        setResultImages(message.images ?? []);
 
-    const createWorker = () => {
-        const worker = new Worker(new URL('./python.worker.ts', import.meta.url), {
-            type: 'module',
-        });
-        setIsReady(false);
-
-        worker.onmessage = (event: MessageEvent<WorkerMessage>) => {
-            const message = event.data;
-
-            if (message.type === 'ready') {
-                setIsReady(true);
-                return;
-            }
-
-            if (message.type === 'error') {
-                clearTimer();
-                setIsRunning(false);
-                setOutput(`Ошибка Pyodide: ${message.message}`);
-                return;
-            }
-
-            if (message.type === 'result') {
-                clearTimer();
-                setIsRunning(false);
-                setOutput(message.stdout || '(нет вывода)');
-                setResultImages(message.images ?? []);
-
-                if (!message.success) {
-                    setStatus('fail');
-                    setFailures([{ type: 'output', passed: false, message: message.error }]);
-                    setHistory(
-                        addRunToHistory({
-                            code: codeRef.current,
-                            stdout: message.stdout ?? '',
-                            stderr: message.stderr ?? '',
-                            error: message.error,
-                            passed: false,
-                            taskId: currentTaskRef.current.id,
-                        }),
-                    );
-                    return;
-                }
-
-                const task = currentTaskRef.current;
-                const results = checkTask(
-                    task.checks ?? [],
-                    message.stdout,
-                    message.pyResults,
-                    message.customVerdict,
-                    stdinRef.current,
-                );
-                const allPassed = results.every((r) => r.passed);
-                setStatus(allPassed ? 'pass' : 'fail');
-                setFailures(results.filter((r) => !r.passed));
-
-                if (allPassed) {
-                    setCompletedTasks(markTaskCompleted(task.id));
-                }
-
-                setHistory(
-                    addRunToHistory({
-                        code: codeRef.current,
-                        stdout: message.stdout ?? '',
-                        stderr: message.stderr ?? '',
-                        passed: allPassed,
-                        taskId: task.id,
-                    }),
-                );
-            }
-        };
-
-        worker.onerror = (err) => {
-            clearTimer();
-            setIsRunning(false);
-            setOutput(`Ошибка воркера: ${err.message}`);
-        };
-
-        workerRef.current = worker;
-        return worker;
-    };
-
-    const restartWorker = (reason?: string) => {
-        clearTimer();
-        workerRef.current?.terminate();
-        workerRef.current = null;
-        setIsRunning(false);
-
-        if (reason) {
+        if (!message.success) {
             setStatus('fail');
-            setOutput('');
-            setFailures([{ type: 'output', passed: false, message: reason }]);
+            setFailures([{ type: 'output', passed: false, message: message.error }]);
             setHistory(
                 addRunToHistory({
                     code: codeRef.current,
-                    stdout: '',
-                    stderr: '',
-                    error: reason,
+                    stdout: message.stdout ?? '',
+                    stderr: message.stderr ?? '',
+                    error: message.error,
                     passed: false,
                     taskId: currentTaskRef.current.id,
                 }),
             );
+            return;
         }
 
-        createWorker();
+        const task = currentTaskRef.current;
+        const results = checkTask(
+            task.checks ?? [],
+            message.stdout,
+            message.pyResults,
+            message.customVerdict,
+            stdinRef.current,
+        );
+        const allPassed = results.every((r) => r.passed);
+        setStatus(allPassed ? 'pass' : 'fail');
+        setFailures(results.filter((r) => !r.passed));
+
+        if (allPassed) {
+            setCompletedTasks(markTaskCompleted(task.id));
+        }
+
+        setHistory(
+            addRunToHistory({
+                code: codeRef.current,
+                stdout: message.stdout ?? '',
+                stderr: message.stderr ?? '',
+                passed: allPassed,
+                taskId: task.id,
+            }),
+        );
     };
 
-    useEffect(() => {
-        createWorker();
-        return () => {
-            clearTimer();
-            workerRef.current?.terminate();
-            workerRef.current = null;
-        };
-    }, []);
+    const handleInterrupted = (reason: string) => {
+        setStatus('fail');
+        setOutput('');
+        setFailures([{ type: 'output', passed: false, message: reason }]);
+        setHistory(
+            addRunToHistory({
+                code: codeRef.current,
+                stdout: '',
+                stderr: '',
+                error: reason,
+                passed: false,
+                taskId: currentTaskRef.current.id,
+            }),
+        );
+    };
+
+    const { isReady, isRunning, run, stop } = usePythonWorker({
+        onInitError: (message) => setOutput(`Ошибка Pyodide: ${message}`),
+        onResult: handleWorkerResult,
+        onWorkerError: (message) => setOutput(`Ошибка воркера: ${message}`),
+        onInterrupted: handleInterrupted,
+    });
 
     useEffect(() => {
         let cancelled = false;
@@ -249,31 +192,31 @@ function App() {
     }, [taskIndex]);
 
     const runCode = () => {
-        if (!workerRef.current || !isReady || isRunning) return;
-        setIsRunning(true);
+        if (!isReady || isRunning) return;
+
         setOutput('Выполнение...');
         setStatus('idle');
         setFailures([]);
         setResultImages([]);
 
         const timeoutMs = currentTask.packages?.includes('matplotlib') ? 20000 : 5000;
-        timeoutRef.current = window.setTimeout(() => {
-            restartWorker(`Превышено время выполнения (${timeoutMs / 1000} секунд)`);
-        }, timeoutMs);
 
-        workerRef.current.postMessage({
-            type: 'run',
-            code,
-            checks: currentTask.checks ?? [],
-            validator: currentTask.validator,
-            stdin,
-            packages: currentTask.packages ?? [],
-            sampleFiles: currentTask.sampleFiles ?? {},
+        run({
+            payload: {
+                code,
+                checks: currentTask.checks ?? [],
+                validator: currentTask.validator,
+                stdin,
+                packages: currentTask.packages ?? [],
+                sampleFiles: currentTask.sampleFiles ?? {},
+            },
+            timeoutMs,
+            timeoutMessage: `Превышено время выполнения (${timeoutMs / 1000} секунд)`,
         });
     };
 
     const stopExecution = () => {
-        restartWorker('Выполнение остановлено пользователем');
+        stop('Выполнение остановлено пользователем');
     };
 
     const restoreFromHistory = (rec: RunRecord) => {
@@ -312,19 +255,79 @@ function App() {
 
             <div className="app-layout">
                 {mode !== 'home' && (
-                    <Sidebar
-                        mode={mode}
-                        tasks={tasks}
-                        currentTask={currentTask}
-                        taskIndex={taskIndex}
-                        completedTasks={completedTasks}
-                        onSelectTask={setTaskIndex}
-                        onPrevTask={prevTask}
-                        onNextTask={nextTask}
-                        allLessons={allLessons}
-                        lessonIndex={lessonIndex}
-                        onSelectLesson={setLessonIndex}
-                    />
+                    <aside className="sidebar">
+                        <div className="panel-header">
+                            <span className="panel-title">
+                                {mode === 'tasks' ? 'Задания' : 'Уроки'}
+                            </span>
+                        </div>
+                        <div className="sidebar-inner">
+                            {mode === 'tasks' ? (
+                                <>
+                                    <div className="task-counter">
+                                        Задание {taskIndex + 1} из {tasks.length}
+                                    </div>
+                                    <h2 className="task-title">{currentTask.title}</h2>
+                                    <p className="task-description">{currentTask.description}</p>
+
+                                    {currentTask.sampleImage && (
+                                        <div style={{ marginBottom: 'var(--space-3)' }}>
+                                            <img
+                                                src={currentTask.sampleImage}
+                                                alt="Исходное изображение"
+                                                className="lesson-image"
+                                            />
+                                        </div>
+                                    )}
+
+                                    <div className="nav-row">
+                                        <button className="btn btn-sm" onClick={prevTask} disabled={tasks.length < 2}>
+                                            Назад
+                                        </button>
+                                        <button className="btn btn-sm" onClick={nextTask} disabled={tasks.length < 2}>
+                                            Следующее
+                                        </button>
+                                    </div>
+
+                                    <ul className="task-list">
+                                        {tasks.map((task, i) => {
+                                            const done = completedTasks.includes(task.id);
+                                            return (
+                                                <li key={task.id}>
+                                                    <button
+                                                        className={`task-item ${i === taskIndex ? 'active' : ''}`}
+                                                        onClick={() => setTaskIndex(i)}
+                                                    >
+                                                        <span className="task-mark">
+                                                            {done ? (
+                                                                <Check {...iconProps} size={16} />
+                                                            ) : (
+                                                                <Square {...iconProps} size={16} />
+                                                            )}
+                                                        </span>
+                                                        {task.title}
+                                                    </button>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                </>
+                            ) : (
+                                <ul className="task-list">
+                                    {allLessons.map((lesson, i) => (
+                                        <li key={lesson.id}>
+                                            <button
+                                                className={`task-item ${i === lessonIndex ? 'active' : ''}`}
+                                                onClick={() => setLessonIndex(i)}
+                                            >
+                                                {lesson.title}
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
+                    </aside>
                 )}
 
                 <main className="main">
