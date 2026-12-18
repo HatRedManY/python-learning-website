@@ -26,9 +26,9 @@ import {
 import { fetchRemoteProgress, pushRemoteProgress } from './lib/syncApi';
 import { allLessons } from './data/lessons';
 import type { WorkerMessage } from './lib/workerTypes';
+import { AppHeader, type Mode } from './components/AppHeader';
 
 type Status = 'idle' | 'pass' | 'fail';
-type Mode = 'home' | 'tasks' | 'lessons';
 
 const iconProps = {
     size: 18,
@@ -307,37 +307,7 @@ function App() {
 
     return (
         <div className="app-shell">
-            <header className="app-header">
-                <button
-                    type="button"
-                    className="app-brand"
-                    onClick={() => setMode('home')}
-                >
-                    <span className="app-brand-mark">Py</span>
-                    Python Lab
-                </button>
-
-                <div className="tabs">
-                    <button
-                        className={`btn btn-sm ${mode === 'home' ? 'btn-primary' : ''}`}
-                        onClick={() => setMode('home')}
-                    >
-                        Главная
-                    </button>
-                    <button
-                        className={`btn btn-sm ${mode === 'tasks' ? 'btn-primary' : ''}`}
-                        onClick={() => setMode('tasks')}
-                    >
-                        Задания
-                    </button>
-                    <button
-                        className={`btn btn-sm ${mode === 'lessons' ? 'btn-primary' : ''}`}
-                        onClick={() => setMode('lessons')}
-                    >
-                        Уроки
-                    </button>
-                </div>
-            </header>
+            <AppHeader mode={mode} onModeChange={setMode} />
 
             <div className="app-layout">
                 {mode !== 'home' && (
