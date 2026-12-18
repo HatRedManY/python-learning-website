@@ -25,6 +25,7 @@ import { AppHeader, type Mode } from './components/AppHeader';
 import { usePythonWorker } from './hooks/usePythonWorker';
 import { useProgressSync } from './hooks/useProgressSync';
 import type { WorkerResultMessage } from './lib/workerTypes';
+import { TaskEditorPanel } from './components/TaskEditorPanel';
 
 type Status = 'idle' | 'pass' | 'fail';
 
@@ -300,52 +301,19 @@ function App() {
 
                     {mode === 'tasks' && (
                         <>
-                            <section className="panel editor-panel">
-                                <div className="panel-header">
-                                    <h3 className="panel-title">Редактор кода</h3>
-                                </div>
-                                <div className="panel-body">
-                                    <div className="editor-actions">
-                                        {!isRunning ? (
-                                            <button className="btn" onClick={runCode} disabled={!isReady}>
-                                                <Play {...iconProps} />
-                                                {buttonLabel}
-                                            </button>
-                                        ) : (
-                                            <button className="btn btn-danger" onClick={stopExecution}>
-                                                <Ban {...iconProps} />
-                                                Остановить
-                                            </button>
-                                        )}
-                                    </div>
-
-                                    <div className="editor-wrapper">
-                                        <CodeMirror
-                                            value={code}
-                                            height="200px"
-                                            extensions={[python()]}
-                                            onChange={(value) => {
-                                                setCode(value);
-                                                saveTaskCode(currentTask.id, value);
-                                            }}
-                                        />
-                                    </div>
-
-                                    <div className="stdin-field">
-                                        <label className="stdin-label">
-                                            Входные данные (stdin, по одной строке на каждый input()):
-                                        </label>
-                                        <textarea
-                                            className="stdin-textarea"
-                                            value={stdin}
-                                            onChange={(e) => setStdin(e.target.value)}
-                                            rows={3}
-                                            spellCheck={false}
-                                            placeholder={'Например:\n2\n3'}
-                                        />
-                                    </div>
-                                </div>
-                            </section>
+                            <TaskEditorPanel
+                                code={code}
+                                onCodeChange={(value) => {
+                                    setCode(value);
+                                    saveTaskCode(currentTask.id, value);
+                                }}
+                                stdin={stdin}
+                                onStdinChange={setStdin}
+                                isReady={isReady}
+                                isRunning={isRunning}
+                                onRun={runCode}
+                                onStop={stopExecution}
+                            />
 
                             <section className="panel output-panel">
                                 <div className="panel-header">
