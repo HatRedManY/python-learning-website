@@ -10,11 +10,8 @@ import { LessonView } from './components/LessonView';
 import { HistoryPanel } from './components/HistoryPanel';
 import { HomeView } from './components/HomeView';
 import {
-    loadAllTaskCode,
-    loadCompletedTasks,
     loadTaskCode,
     markTaskCompleted,
-    saveCompletedTasks,
     saveTaskCode,
 } from './lib/progress';
 import {
@@ -23,10 +20,10 @@ import {
     loadHistory,
     type RunRecord,
 } from './lib/history';
-import { fetchRemoteProgress, pushRemoteProgress } from './lib/syncApi';
 import { allLessons } from './data/lessons';
 import { AppHeader, type Mode } from './components/AppHeader';
 import { usePythonWorker } from './hooks/usePythonWorker';
+import { useProgressSync } from './hooks/useProgressSync';
 import type { WorkerResultMessage } from './lib/workerTypes';
 
 type Status = 'idle' | 'pass' | 'fail';
@@ -43,9 +40,6 @@ function App() {
     const [taskIndex, setTaskIndex] = useState(0);
     const [lessonIndex, setLessonIndex] = useState(0);
 
-    const [completedTasks, setCompletedTasks] = useState<string[]>(() =>
-        loadCompletedTasks(),
-    );
     const [history, setHistory] = useState(() => loadHistory());
     const [resultImages, setResultImages] = useState<ImageResult[]>([]);
 
@@ -71,7 +65,7 @@ function App() {
         stdinRef.current = stdin;
     }, [stdin]);
 
-    const hydratedRef = useRef(false);
+    const { completedTasks, setCompletedTasks } = useProgressSync(code);
 
     const handleWorkerResult = (message: WorkerResultMessage) => {
         setOutput(message.stdout || '(нет вывода)');
@@ -142,43 +136,6 @@ function App() {
         onWorkerError: (message) => setOutput(`Ошибка воркера: ${message}`),
         onInterrupted: handleInterrupted,
     });
-
-    useEffect(() => {
-        let cancelled = false;
-        (async () => {
-            const remote = await fetchRemoteProgress();
-            if (cancelled) return;
-            if (remote) {
-                if (Array.isArray(remote.completedTasks) && remote.completedTasks.length > 0) {
-                    const merged = Array.from(
-                        new Set([...loadCompletedTasks(), ...remote.completedTasks]),
-                    );
-                    saveCompletedTasks(merged);
-                    setCompletedTasks(merged);
-                }
-                if (remote.taskCode && typeof remote.taskCode === 'object') {
-                    for (const [id, c] of Object.entries(remote.taskCode)) {
-                        if (typeof c === 'string') saveTaskCode(id, c);
-                    }
-                }
-            }
-            hydratedRef.current = true;
-        })();
-        return () => {
-            cancelled = true;
-        };
-    }, []);
-
-    useEffect(() => {
-        if (!hydratedRef.current) return;
-        const timer = window.setTimeout(() => {
-            void pushRemoteProgress({
-                completedTasks,
-                taskCode: loadAllTaskCode(),
-            });
-        }, 1000);
-        return () => window.clearTimeout(timer);
-    }, [completedTasks, code]);
 
     useEffect(() => {
         const task = tasks[taskIndex];
