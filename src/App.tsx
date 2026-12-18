@@ -89,7 +89,7 @@ function App() {
             <AppHeader mode={mode} onModeChange={setMode} />
 
             <div className="app-layout">
-                {mode !== 'home' && (
+                {mode !== 'home' && mode !== 'playground' && (
                     <Sidebar
                         mode={mode}
                         tasks={tasks}
@@ -141,6 +141,17 @@ function App() {
 
                     {mode === 'lessons' && (
                         <LessonView lesson={allLessons[lessonIndex]} />
+                    )}
+
+                    {mode === 'playground' && (
+                        <section className="panel">
+                            <div className="panel-header">
+                                <h3 className="panel-title">Песочница</h3>
+                            </div>
+                            <div className="panel-body">
+                                <p>Раздел в разработке.</p>
+                            </div>
+                        </section>
                     )}
                 </main>
             </div>
