@@ -25,8 +25,13 @@ import {
 } from './lib/history';
 import { fetchRemoteProgress, pushRemoteProgress } from './lib/syncApi';
 
-import { workshopLesson } from './data/lessons/workshop';
-import { pillowLesson, pyplotLesson } from './data/lessons/media';
+// import { workshopLesson } from './data/lessons/workshop';
+import { stringsPracticeLesson } from './data/lessons/strings-practice';
+import { filesLesson } from './data/lessons/files';
+import { classesLesson } from './data/lessons/classes';
+import { pillowLesson } from './data/lessons/pillow';
+import { numpyLesson } from './data/lessons/numpy';
+import { pyplotLesson } from './data/lessons/pyplot';
 
 type WorkerMessage =
     | { type: 'ready' }
@@ -92,7 +97,14 @@ function App() {
 
     const hydratedRef = useRef(false);
 
-    const allLessons = [workshopLesson, pillowLesson, pyplotLesson];
+    const allLessons = [
+        stringsPracticeLesson,
+        filesLesson,
+        classesLesson,
+        pillowLesson,
+        numpyLesson,
+        pyplotLesson,
+    ];
 
     const clearTimer = () => {
         if (timeoutRef.current != null) {
