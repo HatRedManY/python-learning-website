@@ -28,6 +28,7 @@ import { fetchRemoteProgress, pushRemoteProgress } from './lib/syncApi';
 import { workshopLesson } from './data/lessons/workshop';
 import { pillowLesson, pyplotLesson } from './data/lessons/media';
 import { stringsPracticeLesson } from './data/lessons/strings-practice';
+import { filesLesson } from './data/lessons/files';
 
 type WorkerMessage =
     | { type: 'ready' }
@@ -98,6 +99,7 @@ function App() {
         stringsPracticeLesson,
         pillowLesson,
         pyplotLesson,
+        filesLesson,
     ];
 
     const clearTimer = () => {
