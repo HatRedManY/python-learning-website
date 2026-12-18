@@ -1,4 +1,4 @@
-export type Mode = 'home' | 'tasks' | 'lessons';
+export type Mode = 'home' | 'tasks' | 'lessons' | 'playground';
 
 type Props = {
     mode: Mode;
@@ -35,6 +35,12 @@ export function AppHeader({ mode, onModeChange }: Props) {
                     onClick={() => onModeChange('lessons')}
                 >
                     Уроки
+                </button>
+                <button
+                    className={`btn btn-sm ${mode === 'playground' ? 'btn-primary' : ''}`}
+                    onClick={() => onModeChange('playground')}
+                >
+                    Песочница
                 </button>
             </div>
         </header>

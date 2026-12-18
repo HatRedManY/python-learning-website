@@ -6,6 +6,7 @@ import { HomeView } from './components/HomeView';
 import { AppHeader, type Mode } from './components/AppHeader';
 import { Sidebar } from './components/Sidebar';
 import { TasksWorkspace } from './components/TasksWorkspace';
+import { PlaygroundWorkspace } from './components/PlaygroundWorkspace';
 import { saveTaskCode } from './lib/progress';
 import {
     clearHistory,
@@ -89,7 +90,7 @@ function App() {
             <AppHeader mode={mode} onModeChange={setMode} />
 
             <div className="app-layout">
-                {mode !== 'home' && (
+                {mode !== 'home' && mode !== 'playground' && (
                     <Sidebar
                         mode={mode}
                         tasks={tasks}
@@ -113,6 +114,7 @@ function App() {
                             totalLessons={allLessons.length}
                             onStartTasks={() => setMode('tasks')}
                             onOpenLessons={() => setMode('lessons')}
+                            onOpenPlayground={() => setMode('playground')}
                         />
                     )}
 
@@ -141,6 +143,13 @@ function App() {
 
                     {mode === 'lessons' && (
                         <LessonView lesson={allLessons[lessonIndex]} />
+                    )}
+
+                    {mode === 'playground' && (
+                        <PlaygroundWorkspace
+                            history={history}
+                            setHistory={setHistory}
+                        />
                     )}
                 </main>
             </div>

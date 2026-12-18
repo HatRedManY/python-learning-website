@@ -1,4 +1,4 @@
-import { Play, BookOpen, Terminal, CheckCircle2, Layers, Image as ImageIcon } from 'lucide-react';
+import { Play, BookOpen, Terminal, CheckCircle2, Layers, Image as ImageIcon, FlaskConical } from 'lucide-react';
 
 type Props = {
     totalTasks: number;
@@ -6,6 +6,7 @@ type Props = {
     totalLessons: number;
     onStartTasks: () => void;
     onOpenLessons: () => void;
+    onOpenPlayground: () => void;
 };
 
 const iconProps = {
@@ -21,6 +22,7 @@ export function HomeView({
     totalLessons,
     onStartTasks,
     onOpenLessons,
+    onOpenPlayground,
 }: Props) {
     const progressPercent =
         totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
@@ -48,6 +50,10 @@ export function HomeView({
                     <button className="btn" onClick={onOpenLessons}>
                         <BookOpen {...iconProps} />
                         Открыть уроки
+                    </button>
+                    <button className="btn" onClick={onOpenPlayground}>
+                        <FlaskConical {...iconProps} />
+                        Песочница
                     </button>
                 </div>
             </section>
