@@ -5,8 +5,7 @@ import { LessonView } from './components/LessonView';
 import { HomeView } from './components/HomeView';
 import { AppHeader, type Mode } from './components/AppHeader';
 import { Sidebar } from './components/Sidebar';
-import { TaskEditorPanel } from './components/TaskEditorPanel';
-import { OutputPanel } from './components/OutputPanel';
+import { TasksWorkspace } from './components/TasksWorkspace';
 import { saveTaskCode } from './lib/progress';
 import {
     clearHistory,
@@ -118,30 +117,26 @@ function App() {
                     )}
 
                     {mode === 'tasks' && (
-                        <>
-                            <TaskEditorPanel
-                                code={code}
-                                onCodeChange={(value) => {
-                                    setCode(value);
-                                    saveTaskCode(currentTask.id, value);
-                                }}
-                                stdin={stdin}
-                                onStdinChange={setStdin}
-                                isReady={isReady}
-                                isRunning={isRunning}
-                                onRun={runCode}
-                                onStop={stopExecution}
-                            />
-                            <OutputPanel
-                                output={output}
-                                status={status}
-                                failures={failures}
-                                resultImages={resultImages}
-                                history={history}
-                                onClearHistory={() => setHistory(clearHistory())}
-                                onRestoreHistory={handleRestoreFromHistory}
-                            />
-                        </>
+                        <TasksWorkspace
+                            code={code}
+                            onCodeChange={(value) => {
+                                setCode(value);
+                                saveTaskCode(currentTask.id, value);
+                            }}
+                            stdin={stdin}
+                            onStdinChange={setStdin}
+                            isReady={isReady}
+                            isRunning={isRunning}
+                            onRun={runCode}
+                            onStop={stopExecution}
+                            output={output}
+                            status={status}
+                            failures={failures}
+                            resultImages={resultImages}
+                            history={history}
+                            onClearHistory={() => setHistory(clearHistory())}
+                            onRestoreHistory={handleRestoreFromHistory}
+                        />
                     )}
 
                     {mode === 'lessons' && (
