@@ -1,19 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import CodeMirror from '@uiw/react-codemirror';
-import { python } from '@codemirror/lang-python';
-import { Check, X, Square, Play, Ban } from 'lucide-react';
 import './App.css';
 import { tasks } from './data/tasks';
 import { checkTask, type CheckResult } from './lib/checkTask';
 import type { ImageResult } from './types';
 import { LessonView } from './components/LessonView';
-import { HistoryPanel } from './components/HistoryPanel';
 import { HomeView } from './components/HomeView';
-import {
-    loadTaskCode,
-    markTaskCompleted,
-    saveTaskCode,
-} from './lib/progress';
+import { AppHeader, type Mode } from './components/AppHeader';
+import { Sidebar } from './components/Sidebar';
+import { TaskEditorPanel } from './components/TaskEditorPanel';
+import { OutputPanel } from './components/OutputPanel';
+import { loadTaskCode, markTaskCompleted, saveTaskCode } from './lib/progress';
 import {
     addRunToHistory,
     clearHistory,
@@ -21,21 +17,12 @@ import {
     type RunRecord,
 } from './lib/history';
 import { allLessons } from './data/lessons';
-import { AppHeader, type Mode } from './components/AppHeader';
 import { usePythonWorker } from './hooks/usePythonWorker';
 import { useProgressSync } from './hooks/useProgressSync';
+import { restoreFromHistory } from './lib/restoreHistory';
 import type { WorkerResultMessage } from './lib/workerTypes';
-import { TaskEditorPanel } from './components/TaskEditorPanel';
-import { OutputPanel } from './components/OutputPanel';
 
 type Status = 'idle' | 'pass' | 'fail';
-
-const iconProps = {
-    size: 18,
-    strokeWidth: 3.5,
-    strokeLinecap: 'square' as const,
-    strokeLinejoin: 'miter' as const,
-};
 
 function App() {
     const [mode, setMode] = useState<Mode>('home');
@@ -178,35 +165,34 @@ function App() {
         stop('Выполнение остановлено пользователем');
     };
 
-    const restoreFromHistory = (rec: RunRecord) => {
-        const idx = rec.taskId
-            ? tasks.findIndex((t) => t.id === rec.taskId)
-            : -1;
-
-        if (idx !== -1 && idx !== taskIndex) {
-            saveTaskCode(rec.taskId!, rec.code);
-            setTaskIndex(idx);
-            setMode('tasks');
-            return;
-        }
-
-        setMode('tasks');
-        setCode(rec.code);
-        saveTaskCode(currentTask.id, rec.code);
-        setOutput(rec.stdout || rec.error || '(нет вывода)');
-        setStatus(rec.passed ? 'pass' : 'fail');
-        setFailures(
-            rec.passed
-                ? []
-                : [{ type: 'output', passed: false, message: rec.error ?? 'Запуск из истории' }],
-        );
+    const handleRestoreFromHistory = (record: RunRecord) => {
+        restoreFromHistory({
+            record,
+            tasks,
+            currentTaskId: currentTask.id,
+            currentTaskIndex: taskIndex,
+            saveTaskCode,
+            onSwitchTask: (idx) => {
+                setTaskIndex(idx);
+                setMode('tasks');
+            },
+            onSelectSameTask: () => setMode('tasks'),
+            onApplyOutput: (stdout, passed, error) => {
+                setCode(record.code);
+                setOutput(stdout);
+                setStatus(passed ? 'pass' : 'fail');
+                setFailures(
+                    passed
+                        ? []
+                        : [{ type: 'output', passed: false, message: error ?? 'Запуск из истории' }],
+                );
+            },
+        });
     };
 
     const nextTask = () => setTaskIndex((i) => (i + 1) % tasks.length);
     const prevTask = () =>
         setTaskIndex((i) => (i - 1 + tasks.length) % tasks.length);
-
-    const buttonLabel = !isReady ? 'Загрузка Python...' : 'Запустить';
 
     return (
         <div className="app-shell">
@@ -214,79 +200,19 @@ function App() {
 
             <div className="app-layout">
                 {mode !== 'home' && (
-                    <aside className="sidebar">
-                        <div className="panel-header">
-                            <span className="panel-title">
-                                {mode === 'tasks' ? 'Задания' : 'Уроки'}
-                            </span>
-                        </div>
-                        <div className="sidebar-inner">
-                            {mode === 'tasks' ? (
-                                <>
-                                    <div className="task-counter">
-                                        Задание {taskIndex + 1} из {tasks.length}
-                                    </div>
-                                    <h2 className="task-title">{currentTask.title}</h2>
-                                    <p className="task-description">{currentTask.description}</p>
-
-                                    {currentTask.sampleImage && (
-                                        <div style={{ marginBottom: 'var(--space-3)' }}>
-                                            <img
-                                                src={currentTask.sampleImage}
-                                                alt="Исходное изображение"
-                                                className="lesson-image"
-                                            />
-                                        </div>
-                                    )}
-
-                                    <div className="nav-row">
-                                        <button className="btn btn-sm" onClick={prevTask} disabled={tasks.length < 2}>
-                                            Назад
-                                        </button>
-                                        <button className="btn btn-sm" onClick={nextTask} disabled={tasks.length < 2}>
-                                            Следующее
-                                        </button>
-                                    </div>
-
-                                    <ul className="task-list">
-                                        {tasks.map((task, i) => {
-                                            const done = completedTasks.includes(task.id);
-                                            return (
-                                                <li key={task.id}>
-                                                    <button
-                                                        className={`task-item ${i === taskIndex ? 'active' : ''}`}
-                                                        onClick={() => setTaskIndex(i)}
-                                                    >
-                                                        <span className="task-mark">
-                                                            {done ? (
-                                                                <Check {...iconProps} size={16} />
-                                                            ) : (
-                                                                <Square {...iconProps} size={16} />
-                                                            )}
-                                                        </span>
-                                                        {task.title}
-                                                    </button>
-                                                </li>
-                                            );
-                                        })}
-                                    </ul>
-                                </>
-                            ) : (
-                                <ul className="task-list">
-                                    {allLessons.map((lesson, i) => (
-                                        <li key={lesson.id}>
-                                            <button
-                                                className={`task-item ${i === lessonIndex ? 'active' : ''}`}
-                                                onClick={() => setLessonIndex(i)}
-                                            >
-                                                {lesson.title}
-                                            </button>
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
-                        </div>
-                    </aside>
+                    <Sidebar
+                        mode={mode}
+                        tasks={tasks}
+                        currentTask={currentTask}
+                        taskIndex={taskIndex}
+                        completedTasks={completedTasks}
+                        onSelectTask={setTaskIndex}
+                        onPrevTask={prevTask}
+                        onNextTask={nextTask}
+                        allLessons={allLessons}
+                        lessonIndex={lessonIndex}
+                        onSelectLesson={setLessonIndex}
+                    />
                 )}
 
                 <main className="main">
@@ -322,7 +248,7 @@ function App() {
                                 resultImages={resultImages}
                                 history={history}
                                 onClearHistory={() => setHistory(clearHistory())}
-                                onRestoreHistory={restoreFromHistory}
+                                onRestoreHistory={handleRestoreFromHistory}
                             />
                         </>
                     )}

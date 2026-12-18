@@ -51,7 +51,7 @@ export function usePythonWorker(handlers: Handlers) {
 
             if (message.type === 'ready') {
                 setIsReady(true);
-                handlersRef.current.onReady();
+                handlersRef.current.onReady?.();
                 return;
             }
 
