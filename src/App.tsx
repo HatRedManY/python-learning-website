@@ -26,6 +26,7 @@ import { usePythonWorker } from './hooks/usePythonWorker';
 import { useProgressSync } from './hooks/useProgressSync';
 import type { WorkerResultMessage } from './lib/workerTypes';
 import { TaskEditorPanel } from './components/TaskEditorPanel';
+import { OutputPanel } from './components/OutputPanel';
 
 type Status = 'idle' | 'pass' | 'fail';
 
@@ -314,75 +315,15 @@ function App() {
                                 onRun={runCode}
                                 onStop={stopExecution}
                             />
-
-                            <section className="panel output-panel">
-                                <div className="panel-header">
-                                    <h3 className="panel-title">Вывод</h3>
-                                </div>
-                                <div className="panel-body">
-                                    <pre className="output-pre">{output || 'Здесь появится результат...'}</pre>
-
-                                    {status === 'pass' && (
-                                        <p className="status status-pass">
-                                            <Check {...iconProps} />
-                                            Верно
-                                        </p>
-                                    )}
-                                    {status === 'fail' && (
-                                        <div className="status status-fail">
-                                            <p className="status-title">
-                                                <X {...iconProps} />
-                                                Неверно
-                                            </p>
-                                            <ul className="status-list">
-                                                {failures.map((f, i) => (
-                                                    <li key={i}>{f.message}</li>
-                                                ))}
-                                            </ul>
-                                        </div>
-                                    )}
-
-                                    {resultImages.length > 0 && (
-                                        <div style={{ marginTop: 'var(--space-4)' }}>
-                                            <h4 className="history-title">Изображения</h4>
-                                            <div
-                                                style={{
-                                                    display: 'flex',
-                                                    flexWrap: 'wrap',
-                                                    gap: 'var(--space-3)',
-                                                    marginTop: 'var(--space-2)',
-                                                }}
-                                            >
-                                                {resultImages.map((img, i) => (
-                                                    <figure key={i} style={{ margin: 0 }}>
-                                                        <img
-                                                            src={`data:image/png;base64,${img.base64}`}
-                                                            alt={img.label}
-                                                            className="lesson-image"
-                                                            style={{ maxWidth: 240 }}
-                                                        />
-                                                        <figcaption
-                                                            style={{
-                                                                fontSize: 'var(--fs-sm)',
-                                                                color: 'var(--text-muted)',
-                                                                marginTop: 4,
-                                                            }}
-                                                        >
-                                                            {img.label}
-                                                        </figcaption>
-                                                    </figure>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    <HistoryPanel
-                                        records={history}
-                                        onClear={() => setHistory(clearHistory())}
-                                        onRestore={restoreFromHistory}
-                                    />
-                                </div>
-                            </section>
+                            <OutputPanel
+                                output={output}
+                                status={status}
+                                failures={failures}
+                                resultImages={resultImages}
+                                history={history}
+                                onClearHistory={() => setHistory(clearHistory())}
+                                onRestoreHistory={restoreFromHistory}
+                            />
                         </>
                     )}
 
