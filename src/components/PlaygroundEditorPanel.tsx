@@ -1,7 +1,15 @@
+import { useRef } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { python } from '@codemirror/lang-python';
 import { Play, Ban, Eraser } from 'lucide-react';
-import { mediumIconProps } from '../lib/icons';
+import { readPythonFile } from '../lib/playgroundFiles';
+
+const iconProps = {
+    size: 18,
+    strokeWidth: 3.5,
+    strokeLinecap: 'square' as const,
+    strokeLinejoin: 'miter' as const,
+};
 
 const PACKAGE_OPTIONS = [
     { id: 'numpy', label: 'NumPy' },
@@ -21,6 +29,8 @@ type Props = {
     onRun: () => void;
     onStop: () => void;
     onClear: () => void;
+    onExport?: () => void;
+    onImport?: (text: string) => void;
 };
 
 export function PlaygroundEditorPanel({
@@ -35,7 +45,11 @@ export function PlaygroundEditorPanel({
     onRun,
     onStop,
     onClear,
+    onExport,
+    onImport,
 }: Props) {
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
     const togglePackage = (id: string) => {
         if (packages.includes(id)) {
             onPackagesChange(packages.filter((p) => p !== id));
@@ -53,19 +67,48 @@ export function PlaygroundEditorPanel({
                 <div className="editor-actions">
                     {!isRunning ? (
                         <button className="btn" onClick={onRun} disabled={!isReady}>
-                            <Play {...mediumIconProps} />
+                            <Play {...iconProps} />
                             {isReady ? 'Запустить' : 'Загрузка Python...'}
                         </button>
                     ) : (
                         <button className="btn btn-danger" onClick={onStop}>
-                            <Ban {...mediumIconProps} />
+                            <Ban {...iconProps} />
                             Остановить
                         </button>
                     )}
                     <button className="btn btn-sm" onClick={onClear}>
-                        <Eraser {...mediumIconProps} />
+                        <Eraser {...iconProps} />
                         Очистить
                     </button>
+                    {onExport && (
+                        <button className="btn btn-sm" onClick={onExport}>
+                            Скачать .py
+                        </button>
+                    )}
+                    {onImport && (
+                        <>
+                            <button
+                                className="btn btn-sm"
+                                onClick={() => fileInputRef.current?.click()}
+                            >
+                                Загрузить .py
+                            </button>
+                            <input
+                                ref={fileInputRef}
+                                type="file"
+                                accept=".py"
+                                style={{ display: 'none' }}
+                                onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    if (file) {
+                                        const text = await readPythonFile(file);
+                                        onImport(text);
+                                    }
+                                    e.target.value = '';
+                                }}
+                            />
+                        </>
+                    )}
                 </div>
 
                 <div className="editor-wrapper">
@@ -95,7 +138,10 @@ export function PlaygroundEditorPanel({
                     <label className="stdin-label">Пакеты Pyodide:</label>
                     <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
                         {PACKAGE_OPTIONS.map((option) => (
-                            <label key={option.id} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <label
+                                key={option.id}
+                                style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+                            >
                                 <input
                                     type="checkbox"
                                     checked={packages.includes(option.id)}
