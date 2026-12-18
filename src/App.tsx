@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { python } from '@codemirror/lang-python';
-import { Check, X, Square, Play, Ban } from 'lucide-react';
+import { Check, X, Play, Ban } from 'lucide-react';
 import './App.css';
 import { tasks } from './data/tasks';
 import { checkTask, type CheckResult} from './lib/checkTask';
@@ -27,6 +27,7 @@ import { fetchRemoteProgress, pushRemoteProgress } from './lib/syncApi';
 import { allLessons } from './data/lessons';
 import type { WorkerMessage } from './lib/workerTypes';
 import { AppHeader, type Mode } from './components/AppHeader';
+import { Sidebar } from './components/Sidebar';
 
 type Status = 'idle' | 'pass' | 'fail';
 
@@ -311,79 +312,19 @@ function App() {
 
             <div className="app-layout">
                 {mode !== 'home' && (
-                    <aside className="sidebar">
-                        <div className="panel-header">
-                            <span className="panel-title">
-                                {mode === 'tasks' ? 'Задания' : 'Уроки'}
-                            </span>
-                        </div>
-                        <div className="sidebar-inner">
-                            {mode === 'tasks' ? (
-                                <>
-                                    <div className="task-counter">
-                                        Задание {taskIndex + 1} из {tasks.length}
-                                    </div>
-                                    <h2 className="task-title">{currentTask.title}</h2>
-                                    <p className="task-description">{currentTask.description}</p>
-
-                                    {currentTask.sampleImage && (
-                                        <div style={{ marginBottom: 'var(--space-3)' }}>
-                                            <img
-                                                src={currentTask.sampleImage}
-                                                alt="Исходное изображение"
-                                                className="lesson-image"
-                                            />
-                                        </div>
-                                    )}
-
-                                    <div className="nav-row">
-                                        <button className="btn btn-sm" onClick={prevTask} disabled={tasks.length < 2}>
-                                            Назад
-                                        </button>
-                                        <button className="btn btn-sm" onClick={nextTask} disabled={tasks.length < 2}>
-                                            Следующее
-                                        </button>
-                                    </div>
-
-                                    <ul className="task-list">
-                                        {tasks.map((task, i) => {
-                                            const done = completedTasks.includes(task.id);
-                                            return (
-                                                <li key={task.id}>
-                                                    <button
-                                                        className={`task-item ${i === taskIndex ? 'active' : ''}`}
-                                                        onClick={() => setTaskIndex(i)}
-                                                    >
-                                                        <span className="task-mark">
-                                                            {done ? (
-                                                                <Check {...iconProps} size={16} />
-                                                            ) : (
-                                                                <Square {...iconProps} size={16} />
-                                                            )}
-                                                        </span>
-                                                        {task.title}
-                                                    </button>
-                                                </li>
-                                            );
-                                        })}
-                                    </ul>
-                                </>
-                            ) : (
-                                <ul className="task-list">
-                                    {allLessons.map((lesson, i) => (
-                                        <li key={lesson.id}>
-                                            <button
-                                                className={`task-item ${i === lessonIndex ? 'active' : ''}`}
-                                                onClick={() => setLessonIndex(i)}
-                                            >
-                                                {lesson.title}
-                                            </button>
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
-                        </div>
-                    </aside>
+                    <Sidebar
+                        mode={mode}
+                        tasks={tasks}
+                        currentTask={currentTask}
+                        taskIndex={taskIndex}
+                        completedTasks={completedTasks}
+                        onSelectTask={setTaskIndex}
+                        onPrevTask={prevTask}
+                        onNextTask={nextTask}
+                        allLessons={allLessons}
+                        lessonIndex={lessonIndex}
+                        onSelectLesson={setLessonIndex}
+                    />
                 )}
 
                 <main className="main">
